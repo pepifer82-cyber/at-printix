@@ -130,6 +130,7 @@ jobs:
           & (Join-Path $patchDir "apply-0.5.8.ps1") -AgentRoot $env:AGENT_ROOT
           & (Join-Path $patchDir "apply-0.5.8-followup2.ps1") -AgentRoot $env:AGENT_ROOT
           & (Join-Path $patchDir "apply-0.5.8-security-cleanup.ps1") -AgentRoot $env:AGENT_ROOT
+          & (Join-Path $patchDir "apply-0.5.8-compile-fixes.ps1") -AgentRoot $env:AGENT_ROOT
           $iss = Join-Path $env:AGENT_ROOT "AandTPrinterAgent.iss"
           $issText = [IO.File]::ReadAllText($iss)
           $replacement = "  if CurStep = ssInstall then" + [Environment]::NewLine + "  begin" + [Environment]::NewLine + "    DeleteUpdateTask();" + [Environment]::NewLine + "    if FullCleanRequested then" + [Environment]::NewLine + "      WipeAgentArtifacts(False);" + [Environment]::NewLine + "  end;"
