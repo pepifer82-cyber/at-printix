@@ -153,4 +153,27 @@ if ($dedupInsertAt -lt 0) { throw "DeduplicatorTests class terminator missing." 
 $dedupText = $dedupText.Insert($dedupInsertAt,$lf+$dedupInsert)
 [IO.File]::WriteAllText($dedupTests,$dedupText,[Text.UTF8Encoding]::new($true))
 
+
+# Inno Setup has no {userprofile} constant. Read Windows USERPROFILE instead.
+$installerScript = Join-Path $AgentRoot "AandTPrinterAgent.iss"
+$installerText = [IO.File]::ReadAllText($installerScript)
+$badConstantCount = [regex]::Matches($installerText, '\\{userprofile\\}', [Text.RegularExpressions.RegexOptions]::IgnoreCase).Count
+if ($badConstantCount -ne 2) {
+  throw "Expected exactly two unsupported {userprofile} constants in AandTPrinterAgent.iss; found $badConstantCount."
+}
+$installerText = [regex]::Replace(
+  $installerText,
+  '\\{userprofile\\}',
+  '{%USERPROFILE}',
+  [Text.RegularExpressions.RegexOptions]::IgnoreCase
+)
+if ($installerText -match '\\{userprofile\\}') {
+  throw "Unsupported {userprofile} constant remains in AandTPrinterAgent.iss."
+}
+if ([regex]::Matches($installerText, '\\{%USERPROFILE\\}', [Text.RegularExpressions.RegexOptions]::IgnoreCase).Count -ne 2) {
+  throw "Expected two {%USERPROFILE} environment-variable expansions after correction."
+}
+[IO.File]::WriteAllText($installerScript, $installerText, [Text.UTF8Encoding]::new($true))
+Write-Host "Inno Setup profile-path constant fixed and verified: {%USERPROFILE}."
+
 Write-Host "0.5.8 RC2 lifecycle and cache regression fixes applied."
