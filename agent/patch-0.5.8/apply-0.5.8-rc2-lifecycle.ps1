@@ -92,9 +92,42 @@ Replace-InFile "src/AgentRuntime.cs" @'
 
 $cacheTests = Join-Path $AgentRoot "tests/AgentCore.Tests/InventoryCacheStoreTests.cs"
 $testText = [IO.File]::ReadAllText($cacheTests).Replace($crlf,$lf)
+$cacheRegressionTests = @'
+    [Fact]
+    public void Empty_inventory_is_not_reported_as_usable()
+    {
+        var store = new InventoryCacheStore(CacheFile);
+        store.Save(Array.Empty<DiscoveredPrinter>());
+
+        Assert.False(store.HasCache);
+
+        var reloaded = new InventoryCacheStore(CacheFile);
+        Assert.Empty(reloaded.Load());
+        Assert.False(reloaded.HasCache);
+    }
+
+    [Fact]
+    public void Legacy_cache_entries_receive_file_observation_time()
+    {
+        var source = new InventoryCacheStore(CacheFile);
+        source.Save(new[]
+        {
+            new DiscoveredPrinter { Key = "k", DisplayName = "Printer", LastObservedAt = null }
+        });
+        var expected = new DateTimeOffset(2026, 11, 29, 18, 0, 0, TimeSpan.Zero);
+        File.SetLastWriteTimeUtc(CacheFile, expected.UtcDateTime);
+
+        var reloaded = new InventoryCacheStore(CacheFile);
+        var printer = Assert.Single(reloaded.Load());
+        var actualFileTime = new DateTimeOffset(File.GetLastWriteTimeUtc(CacheFile), TimeSpan.Zero);
+
+        Assert.Equal(actualFileTime, printer.LastObservedAt);
+    }
+
+'@
 $testInsertAt = $testText.LastIndexOf("}")
 if ($testInsertAt -lt 0) { throw "InventoryCacheStoreTests class terminator missing." }
-$testText = $testText.Insert($testInsertAt,$lf+$test)
+$testText = $testText.Insert($testInsertAt,$lf+$cacheRegressionTests)
 [IO.File]::WriteAllText($cacheTests,$testText,[Text.UTF8Encoding]::new($true))
 
 $dedupTests = Join-Path $AgentRoot "tests/AgentCore.Tests/DeduplicatorTests.cs"
