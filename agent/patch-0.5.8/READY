@@ -16,3 +16,4 @@ RC2 retry 4: use PTM3902190 in dedup timestamp test; SN prefix/ascending numeric
 
 RC2 final retest: include the two missing cache regression tests (empty cache is not usable; legacy cache uses original file timestamp) and rebuild exact source plus EXE/MSI.
 RC2 installer hotfix: replace unsupported Inno Setup {userprofile} with {%USERPROFILE}; fail build if the unsupported constant remains; rebuild EXE/MSI/source.
+RC2 hotfix retry: correct PowerShell regex escaping in unsupported Inno Setup constant guard.
