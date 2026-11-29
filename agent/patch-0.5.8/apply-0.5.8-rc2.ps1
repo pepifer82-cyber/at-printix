@@ -15,15 +15,15 @@ if ($start -lt 0 -or $end -lt 0) { throw "RemoteConfigState block boundaries not
 $before = $contracts.Substring(0,$start)
 $section = $contracts.Substring($start,$end-$start)
 $after = $contracts.Substring($end)
-$propertyChanges = @(
-  @('public List<string> NetworkIps { get; set; } = new();','public List<string>? NetworkIps { get; set; }'),
-  @('public string NetworkRangeStart { get; set; } = "";','public string? NetworkRangeStart { get; set; }'),
-  @('public string NetworkRangeEnd { get; set; } = "";','public string? NetworkRangeEnd { get; set; }'),
-  @('public List<string> NetworkRanges { get; set; } = new();','public List<string>? NetworkRanges { get; set; }')
-)
-foreach ($pair in $replacements) {
-  if (!$section.Contains($pair[0])) { throw "RemoteConfigState property anchor missing: $($pair[0])" }
-  $section = $section.Replace($pair[0],$pair[1])
+$propertyChanges = [ordered]@{
+  'public List<string> NetworkIps { get; set; } = new();' = 'public List<string>? NetworkIps { get; set; }'
+  'public string NetworkRangeStart { get; set; } = "";' = 'public string? NetworkRangeStart { get; set; }'
+  'public string NetworkRangeEnd { get; set; } = "";' = 'public string? NetworkRangeEnd { get; set; }'
+  'public List<string> NetworkRanges { get; set; } = new();' = 'public List<string>? NetworkRanges { get; set; }'
+}
+foreach ($oldProperty in $propertyChanges.Keys) {
+  if (!$section.Contains($oldProperty)) { throw "RemoteConfigState property anchor missing: $oldProperty" }
+  $section = $section.Replace($oldProperty,$propertyChanges[$oldProperty])
 }
 [IO.File]::WriteAllText($contractsPath,$before+$section+$after,[Text.UTF8Encoding]::new($true))
 
