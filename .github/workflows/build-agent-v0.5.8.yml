@@ -108,7 +108,7 @@ jobs:
           git -C $env:GITHUB_WORKSPACE apply --check -p1 $patch
           if ($LASTEXITCODE -ne 0) { throw "0.5.7 patch does not apply cleanly to verified 0.5.6 source." }
           git -C $env:GITHUB_WORKSPACE apply -p1 $patch
-          if ($LASTEXITCODE -ne 0) { throw "Could not apply 0.5.8 source patch." }
+          if ($LASTEXITCODE -ne 0) { throw "Could not apply 0.5.7 source patch." }
           Write-Host "0.5.7 source patch verified and applied."
 
       - name: Normalize reconstructed source line endings
