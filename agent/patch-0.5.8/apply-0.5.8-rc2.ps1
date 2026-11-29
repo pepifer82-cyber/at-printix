@@ -36,6 +36,21 @@ foreach ($oldProperty in $propertyChanges.Keys) {
 }
 [IO.File]::WriteAllText($contractsPath,$before+$section+$after,[Text.UTF8Encoding]::new($true))
 
+# The release pipeline publishes SHA256_INSTALLERS.txt (in addition to the
+# build-time SHA256SUMS.txt). Accept either trusted manifest filename so the
+# fail-closed updater can verify the exact asset that is actually published.
+$updaterPath = Join-Path $AgentRoot "src/Updates/RemoteUpdater.cs"
+$updaterText = [IO.File]::ReadAllText($updaterPath).Replace($crlf,$lf)
+$oldManifestCheck = 'else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase))'
+$newManifestCheck = 'else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase) || name.Equals("SHA256_INSTALLERS.txt", StringComparison.OrdinalIgnoreCase))'
+if ($updaterText.Contains($oldManifestCheck)) {
+  $updaterText = $updaterText.Replace($oldManifestCheck,$newManifestCheck)
+}
+elseif (!$updaterText.Contains($newManifestCheck)) {
+  throw "Updater SHA-256 manifest asset selection anchor missing."
+}
+[IO.File]::WriteAllText($updaterPath,$updaterText,[Text.UTF8Encoding]::new($true))
+
 # Add regression tests for omitted-vs-empty remote configuration and true
 # observation timestamps. These tests are deliberately independent of network hardware.
 $testsDir = Join-Path $AgentRoot "tests/AgentCore.Tests"
