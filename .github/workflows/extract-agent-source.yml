@@ -1,0 +1,75 @@
+name: Extract exact A&T Printix Agent 0.5.7 source (temporary)
+
+on:
+  push:
+    branches:
+      - agent/0.5.8-dev
+    paths:
+      - ".github/workflows/extract-agent-source.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reconstruct:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify 0.5.4 baseline
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Join-Path $env:RUNNER_TEMP "agent-v0.5.4-source.zip"
+          Invoke-WebRequest -Uri "https://github.com/pepifer82-cyber/at-printix/releases/download/agent-v0.5.4/agent-v0.5.4-source.zip" -OutFile $zip
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne "b419fac5c0fc6c565de2ef19882b4f229b3632490285eef646c9611ec4d7f09f") { throw "Baseline SHA-256 mismatch: $actual" }
+          $root = Join-Path $env:GITHUB_WORKSPACE "agent-v0.5.6"
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          Expand-Archive -Path $zip -DestinationPath $root -Force
+          "AGENT_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Apply verified 0.5.6 patch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $names = @("part-01a.b64","part-01b.b64","part-02.b64","part-03.b64","part-04.b64","part-05.b64","part-06a.b64","part-06b.b64","part-07.b64","part-08.b64","part-09a.b64","part-09b.b64")
+          $encoded = ""
+          foreach ($name in $names) { $encoded += [IO.File]::ReadAllText((Join-Path "agent/patch-0.5.6" $name), [Text.Encoding]::ASCII).Trim() }
+          $gzip = Join-Path $env:RUNNER_TEMP "agent-v0.5.6.patch.gz"
+          [IO.File]::WriteAllBytes($gzip, [Convert]::FromBase64String($encoded))
+          $hash = (Get-FileHash $gzip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "68bbe238bcae56ff345f94130ba7c51e690eecc67aaef135f10054c4bc72a60d") { throw "0.5.6 patch SHA-256 mismatch: $hash" }
+          $patch = Join-Path $env:RUNNER_TEMP "agent-v0.5.6.patch"
+          $input = [IO.File]::OpenRead($gzip); $decompressor = [IO.Compression.GZipStream]::new($input,[IO.Compression.CompressionMode]::Decompress); $output = [IO.File]::Create($patch)
+          try { $decompressor.CopyTo($output) } finally { $output.Dispose(); $decompressor.Dispose(); $input.Dispose() }
+          git -C $env:GITHUB_WORKSPACE apply --check -p1 $patch
+          if ($LASTEXITCODE -ne 0) { throw "0.5.6 patch check failed" }
+          git -C $env:GITHUB_WORKSPACE apply -p1 $patch
+          if ($LASTEXITCODE -ne 0) { throw "0.5.6 patch failed" }
+      - name: Apply verified 0.5.7 patch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $encoded = ""
+          foreach ($name in @("part-01.b64","part-02.b64","part-03.b64","part-04.b64","part-05.b64")) { $encoded += [IO.File]::ReadAllText((Join-Path "agent/patch-0.5.7" $name), [Text.Encoding]::ASCII).Trim() }
+          $gzip = Join-Path $env:RUNNER_TEMP "agent-v0.5.7.patch.gz"
+          [IO.File]::WriteAllBytes($gzip, [Convert]::FromBase64String($encoded))
+          $hash = (Get-FileHash $gzip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "56475ff93e85d5270f7ab925d31bfc27173fbd25becabc64e9a9385933dffcd1") { throw "0.5.7 patch SHA-256 mismatch: $hash" }
+          $patch = Join-Path $env:RUNNER_TEMP "agent-v0.5.7.patch"
+          $input = [IO.File]::OpenRead($gzip); $decompressor = [IO.Compression.GZipStream]::new($input,[IO.Compression.CompressionMode]::Decompress); $output = [IO.File]::Create($patch)
+          try { $decompressor.CopyTo($output) } finally { $output.Dispose(); $decompressor.Dispose(); $input.Dispose() }
+          git -C $env:GITHUB_WORKSPACE apply --check -p1 $patch
+          if ($LASTEXITCODE -ne 0) { throw "0.5.7 patch check failed" }
+          git -C $env:GITHUB_WORKSPACE apply -p1 $patch
+          if ($LASTEXITCODE -ne 0) { throw "0.5.7 patch failed" }
+      - name: Package reconstructed source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not (Test-Path (Join-Path $env:AGENT_ROOT "src/AgentRuntime.cs"))) { throw "AgentRuntime.cs missing" }
+          Compress-Archive -Path (Join-Path $env:AGENT_ROOT "*") -DestinationPath (Join-Path $env:RUNNER_TEMP "AandT_Printix_Agent_v0.5.7_exact_source.zip") -CompressionLevel Optimal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AandT-Printix-Agent-0.5.7-Exact-Source
+          path: ${{ runner.temp }}/AandT_Printix_Agent_v0.5.7_exact_source.zip
+          retention-days: 7
