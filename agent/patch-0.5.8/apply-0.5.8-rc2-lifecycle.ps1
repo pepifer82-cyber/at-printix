@@ -157,20 +157,20 @@ $dedupText = $dedupText.Insert($dedupInsertAt,$lf+$dedupInsert)
 # Inno Setup has no {userprofile} constant. Read Windows USERPROFILE instead.
 $installerScript = Join-Path $AgentRoot "AandTPrinterAgent.iss"
 $installerText = [IO.File]::ReadAllText($installerScript)
-$badConstantCount = [regex]::Matches($installerText, '\\{userprofile\\}', [Text.RegularExpressions.RegexOptions]::IgnoreCase).Count
+$badConstantCount = [regex]::Matches($installerText, '\{userprofile\}', [Text.RegularExpressions.RegexOptions]::IgnoreCase).Count
 if ($badConstantCount -ne 2) {
   throw "Expected exactly two unsupported {userprofile} constants in AandTPrinterAgent.iss; found $badConstantCount."
 }
 $installerText = [regex]::Replace(
   $installerText,
-  '\\{userprofile\\}',
+  '\{userprofile\}',
   '{%USERPROFILE}',
   [Text.RegularExpressions.RegexOptions]::IgnoreCase
 )
-if ($installerText -match '\\{userprofile\\}') {
+if ($installerText -match '\{userprofile\}') {
   throw "Unsupported {userprofile} constant remains in AandTPrinterAgent.iss."
 }
-if ([regex]::Matches($installerText, '\\{%USERPROFILE\\}', [Text.RegularExpressions.RegexOptions]::IgnoreCase).Count -ne 2) {
+if ([regex]::Matches($installerText, '\{%USERPROFILE\}', [Text.RegularExpressions.RegexOptions]::IgnoreCase).Count -ne 2) {
   throw "Expected two {%USERPROFILE} environment-variable expansions after correction."
 }
 [IO.File]::WriteAllText($installerScript, $installerText, [Text.UTF8Encoding]::new($true))
