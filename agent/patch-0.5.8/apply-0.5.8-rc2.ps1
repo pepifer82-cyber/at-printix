@@ -22,8 +22,17 @@ $propertyChanges = [ordered]@{
   'public List<string> NetworkRanges { get; set; } = new();' = 'public List<string>? NetworkRanges { get; set; }'
 }
 foreach ($oldProperty in $propertyChanges.Keys) {
-  if (!$section.Contains($oldProperty)) { throw "RemoteConfigState property anchor missing: $oldProperty" }
-  $section = $section.Replace($oldProperty,$propertyChanges[$oldProperty])
+  $newProperty = $propertyChanges[$oldProperty]
+  if ($section.Contains($oldProperty)) {
+    $section = $section.Replace($oldProperty,$newProperty)
+  }
+  elseif ($section.Contains($newProperty)) {
+    # Already transformed by the earlier compatibility patch.
+    continue
+  }
+  else {
+    throw "RemoteConfigState property anchor missing: $oldProperty"
+  }
 }
 [IO.File]::WriteAllText($contractsPath,$before+$section+$after,[Text.UTF8Encoding]::new($true))
 
