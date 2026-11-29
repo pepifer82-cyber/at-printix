@@ -15,7 +15,7 @@ if ($start -lt 0 -or $end -lt 0) { throw "RemoteConfigState block boundaries not
 $before = $contracts.Substring(0,$start)
 $section = $contracts.Substring($start,$end-$start)
 $after = $contracts.Substring($end)
-$replacements = @(
+$propertyChanges = @(
   @('public List<string> NetworkIps { get; set; } = new();','public List<string>? NetworkIps { get; set; }'),
   @('public string NetworkRangeStart { get; set; } = "";','public string? NetworkRangeStart { get; set; }'),
   @('public string NetworkRangeEnd { get; set; } = "";','public string? NetworkRangeEnd { get; set; }'),
