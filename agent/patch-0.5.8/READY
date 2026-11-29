@@ -1,3 +1,5 @@
 A&T Printix Agent 0.5.8 Reliability RC1 build trigger. Source is reconstructed from verified 0.5.4 baseline + 0.5.6 + 0.5.7 patch chain, then 0.5.8 PowerShell transformations.
 
 Retry after line-ending normalization in the transformation scripts.
+
+Retry after compile corrections: scope of timestamps and local settings nullability.
