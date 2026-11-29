@@ -247,13 +247,17 @@ jobs:
           $ErrorActionPreference = "Stop"
           $stage = Join-Path $env:RUNNER_TEMP "AandT_Printix_Agent_v0.5.8_RC2_source"
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
-          foreach ($folder in @("src","tests","InstallerMsi","agent/patch-0.5.8")) {
-            $source = Join-Path $env:GITHUB_WORKSPACE $folder
+          foreach ($folder in @("src","tests","InstallerMsi")) {
+            $source = Join-Path $env:AGENT_ROOT $folder
             if (-not (Test-Path $source)) { throw "Source folder missing: $folder" }
             $dest = Join-Path $stage $folder
             New-Item -ItemType Directory -Path $dest -Force | Out-Null
             Copy-Item (Join-Path $source "*") $dest -Recurse -Force
           }
+          $patchSource = Join-Path $env:GITHUB_WORKSPACE "agent/patch-0.5.8"
+          $patchDest = Join-Path $stage "agent/patch-0.5.8"
+          New-Item -ItemType Directory -Path $patchDest -Force | Out-Null
+          Copy-Item (Join-Path $patchSource "*") $patchDest -Recurse -Force
           foreach ($file in @("AandTPrinterAgent.iss","build.bat","verify-build.ps1","README.txt","RELEASE_NOTES_0.5.8_RC2.md")) {
             $source = Join-Path $env:AGENT_ROOT $file
             if (Test-Path $source) { Copy-Item $source $stage -Force }
