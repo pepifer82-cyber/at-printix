@@ -118,7 +118,7 @@ jobs:
           $extensions = @(".cs",".csproj",".iss",".wxs",".wixproj",".ps1",".bat",".txt",".md")
           Get-ChildItem $env:AGENT_ROOT -Recurse -File | Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() } | ForEach-Object {
             $text = [IO.File]::ReadAllText($_.FullName)
-            $text = [regex]::Replace($text, "\\r\\n?", [string][char]10)
+            $text = [regex]::Replace($text, "\r\n?", [string][char]10)
             [IO.File]::WriteAllText($_.FullName, $text, [Text.UTF8Encoding]::new($false))
           }
 
@@ -129,6 +129,12 @@ jobs:
           $patchDir = Join-Path $env:GITHUB_WORKSPACE "agent/patch-0.5.8"
           & (Join-Path $patchDir "apply-0.5.8.ps1") -AgentRoot $env:AGENT_ROOT
           & (Join-Path $patchDir "apply-0.5.8-followup2.ps1") -AgentRoot $env:AGENT_ROOT
+          & (Join-Path $patchDir "apply-0.5.8-security-cleanup.ps1") -AgentRoot $env:AGENT_ROOT
+          $iss = Join-Path $env:AGENT_ROOT "AandTPrinterAgent.iss"
+          $issText = [IO.File]::ReadAllText($iss)
+          $replacement = "  if CurStep = ssInstall then" + [Environment]::NewLine + "  begin" + [Environment]::NewLine + "    DeleteUpdateTask();" + [Environment]::NewLine + "    if FullCleanRequested then" + [Environment]::NewLine + "      WipeAgentArtifacts(False);" + [Environment]::NewLine + "  end;"
+          $issText = [regex]::Replace($issText, '(?m)^  if \(CurStep = ssInstall\) and FullCleanRequested then\s+WipeAgentArtifacts\(False\);', $replacement)
+          [IO.File]::WriteAllText($iss, $issText, [Text.UTF8Encoding]::new($true))
           if (-not (Test-Path (Join-Path $env:AGENT_ROOT "RELEASE_NOTES_0.5.8_RC1.md"))) { throw "0.5.8 release notes missing." }
           Write-Host "0.5.8 reliability source changes applied."
 
