@@ -7,3 +7,5 @@ Retry after compile corrections: scope of timestamps and local settings nullabil
 RC2: correct optional remote config semantics; keep settings fields non-nullable locally; add tests for caches, dedup timestamps and timer disposal. Trigger full RC2 build.
 
 RC2 retry: make nullable RemoteConfigState patch idempotent because the first compatibility patch already marked those fields optional.
+
+RC2 retry 2: regression tests insert at the class terminator to avoid line-ending/whitespace fragility; updater accepts the published SHA256_INSTALLERS.txt manifest.
