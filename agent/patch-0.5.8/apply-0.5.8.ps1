@@ -9,6 +9,11 @@ function Edit-File([string]$RelativePath,[scriptblock]$Transform) {
   [IO.File]::WriteAllText($path,$updated,[Text.UTF8Encoding]::new($true))
 }
 function Replace-Once([string]$Text,[string]$Old,[string]$New,[string]$Label) {
+  $crlf = ([char]13).ToString() + ([char]10).ToString()
+  $lf = ([char]10).ToString()
+  $Text = $Text.Replace($crlf,$lf)
+  $Old = $Old.Replace($crlf,$lf)
+  $New = $New.Replace($crlf,$lf)
   if (!$Text.Contains($Old)) { throw "Source anchor missing: $Label" }
   return $Text.Replace($Old,$New)
 }
