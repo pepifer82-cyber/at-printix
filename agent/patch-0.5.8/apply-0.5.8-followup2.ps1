@@ -3,6 +3,11 @@ $ErrorActionPreference = "Stop"
 function Replace-Source([string]$File,[string]$Old,[string]$New,[string]$Label) {
   $path = Join-Path $AgentRoot $File
   $text = [IO.File]::ReadAllText($path)
+  $crlf = ([char]13).ToString() + ([char]10).ToString()
+  $lf = ([char]10).ToString()
+  $text = $text.Replace($crlf,$lf)
+  $Old = $Old.Replace($crlf,$lf)
+  $New = $New.Replace($crlf,$lf)
   if (!$text.Contains($Old)) { throw "Missing source anchor: $Label ($File)" }
   [IO.File]::WriteAllText($path,$text.Replace($Old,$New),[Text.UTF8Encoding]::new($true))
 }
