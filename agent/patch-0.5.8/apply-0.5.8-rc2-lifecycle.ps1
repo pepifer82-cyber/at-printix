@@ -103,9 +103,10 @@ $dedupInsert = @'
     [Fact]
     public void Observacion_de_red_mas_reciente_actualiza_el_registro_fusionado()
     {
-        var older = Ip("HP LaserJet", "192.168.1.20", "SN123456", "LaserJet", "HP");
+        var older = Ip("HP LaserJet", "192.168.1.20", "PTM3902190", "LaserJet", "HP");
         older.LastObservedAt = new DateTimeOffset(2026, 11, 29, 17, 0, 0, TimeSpan.Zero);
-        var newer = Ip("HP LaserJet", "192.168.1.20", "SN123456", "LaserJet", "HP");
+        Assert.Equal("PTM3902190", SerialValidator.Normalize("PTM3902190"));
+        var newer = Ip("HP LaserJet", "192.168.1.20", "PTM3902190", "LaserJet", "HP");
         newer.LastObservedAt = new DateTimeOffset(2026, 11, 29, 18, 0, 0, TimeSpan.Zero);
 
         var merged = PrinterDeduplicator.Merge(new[] { older }, new[] { newer });
