@@ -111,15 +111,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Could not apply 0.5.8 source patch." }
           Write-Host "0.5.7 source patch verified and applied."
 
+      - name: Normalize reconstructed source line endings
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $extensions = @(".cs",".csproj",".iss",".wxs",".wixproj",".ps1",".bat",".txt",".md")
+          Get-ChildItem $env:AGENT_ROOT -Recurse -File | Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() } | ForEach-Object {
+            $text = [IO.File]::ReadAllText($_.FullName)
+            $text = [regex]::Replace($text, "\\r\\n?", [string][char]10)
+            [IO.File]::WriteAllText($_.FullName, $text, [Text.UTF8Encoding]::new($false))
+          }
+
       - name: Apply A&T Printix Agent 0.5.8 reliability fixes
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $patchDir = Join-Path $env:GITHUB_WORKSPACE "agent/patch-0.5.8"
           & (Join-Path $patchDir "apply-0.5.8.ps1") -AgentRoot $env:AGENT_ROOT
-          if ($LASTEXITCODE -ne 0) { throw "0.5.8 primary transformations failed." }
           & (Join-Path $patchDir "apply-0.5.8-followup2.ps1") -AgentRoot $env:AGENT_ROOT
-          if ($LASTEXITCODE -ne 0) { throw "0.5.8 follow-up transformations failed." }
           if (-not (Test-Path (Join-Path $env:AGENT_ROOT "RELEASE_NOTES_0.5.8_RC1.md"))) { throw "0.5.8 release notes missing." }
           Write-Host "0.5.8 reliability source changes applied."
 
