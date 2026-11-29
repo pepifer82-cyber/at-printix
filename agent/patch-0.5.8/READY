@@ -9,3 +9,5 @@ RC2: correct optional remote config semantics; keep settings fields non-nullable
 RC2 retry: make nullable RemoteConfigState patch idempotent because the first compatibility patch already marked those fields optional.
 
 RC2 retry 2: regression tests insert at the class terminator to avoid line-ending/whitespace fragility; updater accepts the published SHA256_INSTALLERS.txt manifest.
+
+RC2 retry 3: use SN123456 in dedup timestamp regression test; short values are intentionally rejected as invalid printer serials.
