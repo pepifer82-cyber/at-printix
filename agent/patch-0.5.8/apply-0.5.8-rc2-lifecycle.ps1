@@ -131,4 +131,30 @@ $test = @'
 if (!$testText.Contains($insertBefore)) { throw "InventoryCacheStoreTests insertion point missing." }
 $testText = $testText.Replace($insertBefore,$test+$insertBefore)
 [IO.File]::WriteAllText($cacheTests,$testText,[Text.UTF8Encoding]::new($true))
+
+$dedupTests = Join-Path $AgentRoot "tests/AgentCore.Tests/DeduplicatorTests.cs"
+$dedupText = [IO.File]::ReadAllText($dedupTests).Replace($crlf,$lf)
+$dedupInsert = @'
+    [Fact]
+    public void Observacion_de_red_mas_reciente_actualiza_el_registro_fusionado()
+    {
+        var older = Ip("HP LaserJet", "192.168.1.20", "SN123", "LaserJet", "HP");
+        older.LastObservedAt = new DateTimeOffset(2026, 11, 29, 17, 0, 0, TimeSpan.Zero);
+        var newer = Ip("HP LaserJet", "192.168.1.20", "SN123", "LaserJet", "HP");
+        newer.LastObservedAt = new DateTimeOffset(2026, 11, 29, 18, 0, 0, TimeSpan.Zero);
+
+        var merged = PrinterDeduplicator.Merge(new[] { older }, new[] { newer });
+
+        Assert.Equal(newer.LastObservedAt, Assert.Single(merged).LastObservedAt);
+    }
+
+'@
+$dedupAnchor = @'
+    [Fact]
+    public void Misma_serial_usb_y_ip_se_fusionan()
+'@
+if (!$dedupText.Contains($dedupAnchor)) { throw "DeduplicatorTests insertion point missing." }
+$dedupText = $dedupText.Replace($dedupAnchor,$dedupInsert+$dedupAnchor)
+[IO.File]::WriteAllText($dedupTests,$dedupText,[Text.UTF8Encoding]::new($true))
+
 Write-Host "0.5.8 RC2 lifecycle and cache regression fixes applied."
