@@ -13,3 +13,5 @@ RC2 retry 2: regression tests insert at the class terminator to avoid line-endin
 RC2 retry 3: use SN123456 in dedup timestamp regression test; short values are intentionally rejected as invalid printer serials.
 
 RC2 retry 4: use PTM3902190 in dedup timestamp test; SN prefix/ascending numeric suffix correctly fails serial quality filter.
+
+RC2 final retest: include the two missing cache regression tests (empty cache is not usable; legacy cache uses original file timestamp) and rebuild exact source plus EXE/MSI.
