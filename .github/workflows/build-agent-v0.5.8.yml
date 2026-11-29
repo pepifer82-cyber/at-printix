@@ -1,4 +1,4 @@
-name: Build A&T Printix Agent 0.5.8 — Reliability RC1
+name: Build A&T Printix Agent 0.5.8 — Reliability RC2
 
 on:
   push:
@@ -131,12 +131,14 @@ jobs:
           & (Join-Path $patchDir "apply-0.5.8-followup2.ps1") -AgentRoot $env:AGENT_ROOT
           & (Join-Path $patchDir "apply-0.5.8-security-cleanup.ps1") -AgentRoot $env:AGENT_ROOT
           & (Join-Path $patchDir "apply-0.5.8-compile-fixes.ps1") -AgentRoot $env:AGENT_ROOT
+          & (Join-Path $patchDir "apply-0.5.8-rc2.ps1") -AgentRoot $env:AGENT_ROOT
+          & (Join-Path $patchDir "apply-0.5.8-rc2-lifecycle.ps1") -AgentRoot $env:AGENT_ROOT
           $iss = Join-Path $env:AGENT_ROOT "AandTPrinterAgent.iss"
           $issText = [IO.File]::ReadAllText($iss)
           $replacement = "  if CurStep = ssInstall then" + [Environment]::NewLine + "  begin" + [Environment]::NewLine + "    DeleteUpdateTask();" + [Environment]::NewLine + "    if FullCleanRequested then" + [Environment]::NewLine + "      WipeAgentArtifacts(False);" + [Environment]::NewLine + "  end;"
           $issText = [regex]::Replace($issText, '(?m)^  if \(CurStep = ssInstall\) and FullCleanRequested then\s+WipeAgentArtifacts\(False\);', $replacement)
           [IO.File]::WriteAllText($iss, $issText, [Text.UTF8Encoding]::new($true))
-          if (-not (Test-Path (Join-Path $env:AGENT_ROOT "RELEASE_NOTES_0.5.8_RC1.md"))) { throw "0.5.8 release notes missing." }
+          if (-not (Test-Path (Join-Path $env:AGENT_ROOT "RELEASE_NOTES_0.5.8_RC2.md"))) { throw "0.5.8 release notes missing." }
           Write-Host "0.5.8 reliability source changes applied."
 
       - name: Install Inno Setup 6
@@ -239,15 +241,38 @@ jobs:
           $lines += "Digital signature: NotSigned (A&T private signing certificate was not available to CI)."
           $lines | Set-Content (Join-Path $env:AGENT_ROOT "SHA256_INSTALLERS.txt") -Encoding ASCII
 
+      - name: Package exact RC2 source for review
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $stage = Join-Path $env:RUNNER_TEMP "AandT_Printix_Agent_v0.5.8_RC2_source"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          foreach ($folder in @("src","tests","InstallerMsi","agent/patch-0.5.8")) {
+            $source = Join-Path $env:GITHUB_WORKSPACE $folder
+            if (-not (Test-Path $source)) { throw "Source folder missing: $folder" }
+            $dest = Join-Path $stage $folder
+            New-Item -ItemType Directory -Path $dest -Force | Out-Null
+            Copy-Item (Join-Path $source "*") $dest -Recurse -Force
+          }
+          foreach ($file in @("AandTPrinterAgent.iss","build.bat","verify-build.ps1","README.txt","RELEASE_NOTES_0.5.8_RC2.md")) {
+            $source = Join-Path $env:AGENT_ROOT $file
+            if (Test-Path $source) { Copy-Item $source $stage -Force }
+          }
+          Get-ChildItem $stage -Recurse -Directory | Where-Object { $_.Name -in @("bin","obj") } | Sort-Object FullName -Descending | Remove-Item -Recurse -Force
+          $sourceZip = Join-Path $env:AGENT_ROOT "AandT_Printix_Agent_v0.5.8_RC2_source.zip"
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $sourceZip -CompressionLevel Optimal
+          if ((Get-Item $sourceZip).Length -lt 10000) { throw "Source archive is unexpectedly small." }
+
       - name: Upload verified installers as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AandT-Printix-Agent-0.5.8-RC1
+          name: AandT-Printix-Agent-0.5.8-RC2
           if-no-files-found: error
           path: |
             agent-v0.5.6/Instalar_ATPrinterAgent_v0.5.8.exe
             agent-v0.5.6/AT_Printix_Agent_0.5.8.msi
             agent-v0.5.6/SHA256_INSTALLERS.txt
+            agent-v0.5.6/AandT_Printix_Agent_v0.5.8_RC2_source.zip
           retention-days: 30
 
       - name: Publish release from this isolated branch
@@ -256,14 +281,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = "Stop"
-          $tag = "agent-v0.5.8-rc1"
+          $tag = "agent-v0.5.8-rc2"
           $exe = Join-Path $env:AGENT_ROOT "Instalar_ATPrinterAgent_v0.5.8.exe"
           $msi = Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.5.8.msi"
           $hashes = Join-Path $env:AGENT_ROOT "SHA256_INSTALLERS.txt"
           gh release view $tag --repo pepifer82-cyber/at-printix *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $exe $msi $hashes --repo pepifer82-cyber/at-printix --clobber
+            gh release upload $tag $exe $msi $hashes (Join-Path $env:AGENT_ROOT "AandT_Printix_Agent_v0.5.8_RC2_source.zip") --repo pepifer82-cyber/at-printix --clobber
           } else {
-            gh release create $tag $exe $msi $hashes --repo pepifer82-cyber/at-printix --title "A&T Printix Agent 0.5.8 — Reliability RC1" --notes "Candidate 0.5.8 Reliability RC1: periodic fresh discovery plus synchronization, preserved observation timestamps, sysObjectID manufacturer mapping, remote target configuration and stricter updater validation. Requires physical Windows validation before promotion to stable. EXE selects native x86/x64. MSI is x86 and works on x86/x64 Windows. Unsigned: A&T private code-signing certificate was not available to the build runner." --prerelease --target $env:GITHUB_SHA
+            gh release create $tag $exe $msi $hashes (Join-Path $env:AGENT_ROOT "AandT_Printix_Agent_v0.5.8_RC2_source.zip") --repo pepifer82-cyber/at-printix --title "A&T Printix Agent 0.5.8 — Reliability RC2" --notes "Candidate 0.5.8 Reliability RC2: periodic fresh discovery plus synchronization, preserved observation timestamps, sysObjectID manufacturer mapping, remote target configuration and stricter updater validation. Requires physical Windows validation before promotion to stable. EXE selects native x86/x64. MSI is x86 and works on x86/x64 Windows. Unsigned: A&T private code-signing certificate was not available to the build runner." --prerelease --target $env:GITHUB_SHA
           }
           if ($LASTEXITCODE -ne 0) { throw "GitHub release upload/create failed." }
