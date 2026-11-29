@@ -3,3 +3,5 @@ A&T Printix Agent 0.5.8 Reliability RC1 build trigger. Source is reconstructed f
 Retry after line-ending normalization in the transformation scripts.
 
 Retry after compile corrections: scope of timestamps and local settings nullability.
+
+RC2: correct optional remote config semantics; keep settings fields non-nullable locally; add tests for caches, dedup timestamps and timer disposal. Trigger full RC2 build.
