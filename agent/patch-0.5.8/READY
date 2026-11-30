@@ -18,3 +18,4 @@ RC2 final retest: include the two missing cache regression tests (empty cache is
 RC2 installer hotfix: replace unsupported Inno Setup {userprofile} with {%USERPROFILE}; fail build if the unsupported constant remains; rebuild EXE/MSI/source.
 RC2 hotfix retry: correct PowerShell regex escaping in unsupported Inno Setup constant guard.
 RC2 uninstall fix: EXE UninstallRun kills ATPrinterAgent.exe before removing files; MSI uses WiX Util CloseApplication with timed termination. Rebuild both installers and source.
+RC2 uninstall MSI sequence correction: move WiX CloseApplications before InstallValidate so the tray process is stopped before RemoveFiles during uninstall.
