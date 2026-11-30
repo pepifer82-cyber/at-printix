@@ -267,10 +267,18 @@ jobs:
           $uninstaller = Get-ChildItem $exeTestDir -Filter "unins*.exe" -File | Select-Object -First 1
           if (-not $uninstaller) { throw "Inno Setup uninstaller was not created." }
           Write-Host "=== EXE uninstall smoke test: remove while agent is running ==="
-          $exitCode = Invoke-ProcessWithTimeout $uninstaller.FullName @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") 120
+          $exeUninstallLog = Join-Path $env:RUNNER_TEMP "ATPrintix-EXE-uninstall.log"
+          $removeArgs = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", ("/LOG=" + [char]34 + $exeUninstallLog + [char]34))
+          $exitCode = Invoke-ProcessWithTimeout $uninstaller.FullName $removeArgs 120
           if ($exitCode -ne 0) { throw "EXE silent uninstall failed: $exitCode" }
           Wait-AgentState $false
-          if (Test-Path $exeTestDir) { throw "EXE installation directory survived uninstall." }
+          Start-Sleep -Seconds 2
+          if (Test-Path $exeTestDir) {
+            Write-Host "Remaining files after EXE uninstall:"
+            Get-ChildItem -Force -Recurse $exeTestDir | Select-Object FullName,Length | Format-Table -AutoSize | Out-String | Write-Host
+            if (Test-Path $exeUninstallLog) { Get-Content $exeUninstallLog -Tail 100 | Write-Host }
+            throw "EXE installation directory survived uninstall."
+          }
           if (Test-Path (Join-Path $env:LOCALAPPDATA "ATPrinterAgent")) { throw "EXE user data survived full uninstall." }
           Assert-RunValueRemoved
           Write-Host "EXE uninstall smoke test passed: process stopped, install folder and user data removed."
