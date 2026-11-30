@@ -31,3 +31,4 @@ RC2 MSI sequencer collision correction: mark the package's Wix4CloseApplications
 RC2 WiX custom action final syntax: set a single sequence entry After InstallInitialize without an Overridable attribute.
 RC2 Inno uninstall simplification: invoke taskkill.exe directly, wait for it, and include RunOnceId; remove cmd.exe wrapper to avoid shell parsing issues.
 RC2 smoke test hardening: add explicit stage diagnostics and bounded timeouts for EXE/MSI install and uninstall on Windows CI.
+RC2 EXE uninstall diagnostics: write Inno /LOG, list remaining files, and inspect log if installation directory remains after uninstall.
