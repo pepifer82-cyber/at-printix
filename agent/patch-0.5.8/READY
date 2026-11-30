@@ -25,3 +25,4 @@ RC2 uninstall retry: valid Inno UninstallRun flags using cmd.exe wrapper; WiX v4
 RC2 final lifecycle consistency: refresh installer source text after changing the silent full-cleanup rule, before inserting UninstallRun, preventing stale in-memory content from overwriting cleanup behavior.
 RC2 MSI action identifier aligned with WiX v4 x86: Wix4CloseApplications_X86. Rebuild after EXE uninstaller flags and cleanup-order corrections.
 RC2 WiX source XML correction: escape ampersand in CloseApplication Description attribute; rebuild EXE/MSI/source and validate.
+RC2 uninstall integration tests: add Windows CI smoke tests that install, run, uninstall and verify no ATPrinterAgent.exe process, install folder or EXE user data remains for both EXE and MSI.
