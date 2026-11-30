@@ -232,17 +232,17 @@ if ($wxsText -notmatch '<util:CloseApplication\b.*Target="ATPrinterAgent\.exe".*
   throw "WiX MSI process-close action was not inserted."
 }
 # WiX schedules CloseApplications before InstallFiles by default, which can be
-# after RemoveFiles during uninstall. Override it to run before InstallValidate.
+# after RemoveFiles during uninstall. Reschedule it after InstallInitialize.
 if ($wxsText -notmatch '<InstallExecuteSequence>') {
   $sequence = @'
     <InstallExecuteSequence>
-      <Custom Action="Wix4CloseApplications_X86" Before="InstallValidate" Overridable="yes" Condition="VersionNT &gt; 400" />
+      <Custom Action="Wix4CloseApplications_X86" After="InstallInitialize" />
     </InstallExecuteSequence>
 '@
   $wxsText = $wxsText.Replace('  </Package>', $sequence + [Environment]::NewLine + '  </Package>')
 }
-if ($wxsText -notmatch '<Custom Action="Wix4CloseApplications_X86" Before="InstallValidate" Overridable="yes" Condition="VersionNT &gt; 400"') {
-  throw "WiX CloseApplications action is not scheduled before InstallValidate."
+if ($wxsText -notmatch '<Custom Action="Wix4CloseApplications_X86" After="InstallInitialize"') {
+  throw "WiX CloseApplications action is not scheduled after InstallInitialize."
 }
 [IO.File]::WriteAllText($wxsPath,$wxsText,[Text.UTF8Encoding]::new($false))
 
