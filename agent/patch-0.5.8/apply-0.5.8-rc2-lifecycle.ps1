@@ -236,12 +236,12 @@ if ($wxsText -notmatch '<util:CloseApplication\b.*Target="ATPrinterAgent\.exe".*
 if ($wxsText -notmatch '<InstallExecuteSequence>') {
   $sequence = @'
     <InstallExecuteSequence>
-      <Custom Action="Wix4CloseApplications_X86" After="InstallInitialize" />
+      <Custom Action="Wix4CloseApplications_X86" After="InstallInitialize" Overridable="no" Overridable="no" />
     </InstallExecuteSequence>
 '@
   $wxsText = $wxsText.Replace('  </Package>', $sequence + [Environment]::NewLine + '  </Package>')
 }
-if ($wxsText -notmatch '<Custom Action="Wix4CloseApplications_X86" After="InstallInitialize"') {
+if ($wxsText -notmatch '<Custom Action="Wix4CloseApplications_X86" After="InstallInitialize" Overridable="no"') {
   throw "WiX CloseApplications action is not scheduled after InstallInitialize."
 }
 [IO.File]::WriteAllText($wxsPath,$wxsText,[Text.UTF8Encoding]::new($false))
