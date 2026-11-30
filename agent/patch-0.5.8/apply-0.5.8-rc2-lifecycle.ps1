@@ -184,13 +184,13 @@ $uninstallRun = @'
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM ATPrinterAgent.exe"; Flags: runhidden waituntilterminated ignoreexitcode
 
 '@
-if ($installerText -notmatch '(?m)^\[UninstallRun\]\s*
-) {
-  $installerText = [regex]::Replace($installerText, '(?m)^\[UninstallDelete\]\s*
-, [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $uninstallRun + $m.Value }, 1)
+if (-not $installerText.Contains("[UninstallRun]")) {
+  $insertAt = $installerText.IndexOf("[UninstallDelete]", [StringComparison]::OrdinalIgnoreCase)
+  if ($insertAt -lt 0) { throw "Inno Setup [UninstallDelete] section not found." }
+  $installerText = $installerText.Insert($insertAt, $uninstallRun + [Environment]::NewLine)
 }
-if ($installerText -notmatch '(?im)^Filename:\s*"\{sys\}\\taskkill\.exe";\s*Parameters:\s*"/F /T /IM ATPrinterAgent\.exe";\s*Flags:\s*runhidden waituntilterminated ignoreexitcode\s*
-) {
+$taskkillEntry = 'Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM ATPrinterAgent.exe"; Flags: runhidden waituntilterminated ignoreexitcode'
+if (-not $installerText.Contains($taskkillEntry)) {
   throw "Inno Setup uninstall process-stop command was not inserted."
 }
 [IO.File]::WriteAllText($installerScript, $installerText, [Text.UTF8Encoding]::new($true))
