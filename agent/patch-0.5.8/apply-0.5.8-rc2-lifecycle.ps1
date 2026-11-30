@@ -174,6 +174,20 @@ if ([regex]::Matches($installerText, '\{%USERPROFILE\}', [Text.RegularExpression
   throw "Expected two {%USERPROFILE} environment-variable expansions after correction."
 }
 [IO.File]::WriteAllText($installerScript, $installerText, [Text.UTF8Encoding]::new($true))
+
+# A silent uninstall is not automatically an upgrade. Preserve activation only
+# when a future, explicit upgrade caller supplies /PRESERVEAGENTDATA.
+$uninstallText = [IO.File]::ReadAllText($installerScript)
+$oldPreserveRule = "keepActivation := UninstallSilent() and (not HasCommandLineParam('/FULLCLEAN'));"
+$newPreserveRule = "keepActivation := HasCommandLineParam('/PRESERVEAGENTDATA') and (not HasCommandLineParam('/FULLCLEAN'));"
+if ($uninstallText.Contains($oldPreserveRule)) {
+  $uninstallText = $uninstallText.Replace($oldPreserveRule,$newPreserveRule)
+}
+if (-not $uninstallText.Contains($newPreserveRule)) {
+  throw "Silent-uninstall full-cleanup rule was not corrected."
+}
+[IO.File]::WriteAllText($installerScript,$uninstallText,[Text.UTF8Encoding]::new($true))
+
 Write-Host "Inno Setup profile-path constant fixed and verified: {%USERPROFILE}."
 
 
