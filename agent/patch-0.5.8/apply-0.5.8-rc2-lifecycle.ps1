@@ -197,7 +197,7 @@ Write-Host "Inno Setup profile-path constant fixed and verified: {%USERPROFILE}.
 # [UninstallRun] is executed as the first uninstall step (not usPostUninstall).
 $uninstallRun = @'
 [UninstallRun]
-Filename: "{sys}\cmd.exe"; Parameters: "/C taskkill /F /T /IM ATPrinterAgent.exe >NUL 2>&1 & exit /B 0"; Flags: runhidden
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM ATPrinterAgent.exe"; RunOnceId: "StopATPrinterAgent"; Flags: runhidden
 
 '@
 if (-not $installerText.Contains("[UninstallRun]")) {
@@ -205,8 +205,8 @@ if (-not $installerText.Contains("[UninstallRun]")) {
   if ($insertAt -lt 0) { throw "Inno Setup [UninstallDelete] section not found." }
   $installerText = $installerText.Insert($insertAt, $uninstallRun + [Environment]::NewLine)
 }
-$taskkillEntry = 'Filename: "{sys}\cmd.exe"; Parameters: "/C taskkill /F /T /IM ATPrinterAgent.exe >NUL 2>&1 & exit /B 0"; Flags: runhidden'
-if (-not $installerText.Contains('Filename: "{sys}\cmd.exe"; Parameters: "/C taskkill /F /T /IM ATPrinterAgent.exe >NUL 2>&1 & exit /B 0"; Flags: runhidden')) {
+$taskkillEntry = 'Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM ATPrinterAgent.exe"; RunOnceId: "StopATPrinterAgent"; Flags: runhidden'
+if (-not $installerText.Contains($taskkillEntry)) {
   throw "Inno Setup uninstall process-stop command was not inserted."
 }
 [IO.File]::WriteAllText($installerScript, $installerText, [Text.UTF8Encoding]::new($true))
