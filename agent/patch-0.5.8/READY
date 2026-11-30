@@ -24,3 +24,4 @@ RC2 uninstall completeness: do not preserve activation/autostart merely because 
 RC2 uninstall retry: valid Inno UninstallRun flags using cmd.exe wrapper; WiX v4 CloseApplications_X86 is rescheduled before InstallValidate with Overridable=yes. Compile and test both installers.
 RC2 final lifecycle consistency: refresh installer source text after changing the silent full-cleanup rule, before inserting UninstallRun, preventing stale in-memory content from overwriting cleanup behavior.
 RC2 MSI action identifier aligned with WiX v4 x86: Wix4CloseApplications_X86. Rebuild after EXE uninstaller flags and cleanup-order corrections.
+RC2 WiX source XML correction: escape ampersand in CloseApplication Description attribute; rebuild EXE/MSI/source and validate.
