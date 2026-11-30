@@ -32,3 +32,4 @@ RC2 WiX custom action final syntax: set a single sequence entry After InstallIni
 RC2 Inno uninstall simplification: invoke taskkill.exe directly, wait for it, and include RunOnceId; remove cmd.exe wrapper to avoid shell parsing issues.
 RC2 smoke test hardening: add explicit stage diagnostics and bounded timeouts for EXE/MSI install and uninstall on Windows CI.
 RC2 EXE uninstall diagnostics: write Inno /LOG, list remaining files, and inspect log if installation directory remains after uninstall.
+RC2 USB opt-out & compact UI fix: local USB checkbox is not overridden by remote config snapshots; DOT4 Windows ports classify as USB; tests cover opt-out and local setting persistence; reduce labels, checkboxes, inputs and buttons font sizes.
