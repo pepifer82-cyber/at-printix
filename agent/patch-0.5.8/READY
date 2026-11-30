@@ -1,35 +1,3 @@
-A&T Printix Agent 0.5.8 Reliability RC1 build trigger. Source is reconstructed from verified 0.5.4 baseline + 0.5.6 + 0.5.7 patch chain, then 0.5.8 PowerShell transformations.
+A&T Printix Agent 0.5.8 RC2 rebuild trigger.
 
-Retry after line-ending normalization in the transformation scripts.
-
-Retry after compile corrections: scope of timestamps and local settings nullability.
-
-RC2: correct optional remote config semantics; keep settings fields non-nullable locally; add tests for caches, dedup timestamps and timer disposal. Trigger full RC2 build.
-
-RC2 retry: make nullable RemoteConfigState patch idempotent because the first compatibility patch already marked those fields optional.
-
-RC2 retry 2: regression tests insert at the class terminator to avoid line-ending/whitespace fragility; updater accepts the published SHA256_INSTALLERS.txt manifest.
-
-RC2 retry 3: use SN123456 in dedup timestamp regression test; short values are intentionally rejected as invalid printer serials.
-
-RC2 retry 4: use PTM3902190 in dedup timestamp test; SN prefix/ascending numeric suffix correctly fails serial quality filter.
-
-RC2 final retest: include the two missing cache regression tests (empty cache is not usable; legacy cache uses original file timestamp) and rebuild exact source plus EXE/MSI.
-RC2 installer hotfix: replace unsupported Inno Setup {userprofile} with {%USERPROFILE}; fail build if the unsupported constant remains; rebuild EXE/MSI/source.
-RC2 hotfix retry: correct PowerShell regex escaping in unsupported Inno Setup constant guard.
-RC2 uninstall fix: EXE UninstallRun kills ATPrinterAgent.exe before removing files; MSI uses WiX Util CloseApplication with timed termination. Rebuild both installers and source.
-RC2 uninstall MSI sequence correction: move WiX CloseApplications before InstallValidate so the tray process is stopped before RemoveFiles during uninstall.
-RC2 uninstall patch script corrected; rebuild after fixing lifecycle script parser syntax.
-RC2 uninstall completeness: do not preserve activation/autostart merely because uninstall is silent; only preserve on explicit /PRESERVEAGENTDATA. Rebuild both installers.
-RC2 uninstall retry: valid Inno UninstallRun flags using cmd.exe wrapper; WiX v4 CloseApplications_X86 is rescheduled before InstallValidate with Overridable=yes. Compile and test both installers.
-RC2 final lifecycle consistency: refresh installer source text after changing the silent full-cleanup rule, before inserting UninstallRun, preventing stale in-memory content from overwriting cleanup behavior.
-RC2 MSI action identifier aligned with WiX v4 x86: Wix4CloseApplications_X86. Rebuild after EXE uninstaller flags and cleanup-order corrections.
-RC2 WiX source XML correction: escape ampersand in CloseApplication Description attribute; rebuild EXE/MSI/source and validate.
-RC2 uninstall integration tests: add Windows CI smoke tests that install, run, uninstall and verify no ATPrinterAgent.exe process, install folder or EXE user data remains for both EXE and MSI.
-RC2 WiX 4 sequence corrected to the documented override: Wix4CloseApplications_X86 after InstallInitialize so it runs before RemoveFiles in uninstall.
-RC2 MSI sequencer collision correction: mark the package's Wix4CloseApplications_X86 schedule non-overridable so it replaces the extension's default schedule once, after InstallInitialize.
-RC2 WiX custom action final syntax: set a single sequence entry After InstallInitialize without an Overridable attribute.
-RC2 Inno uninstall simplification: invoke taskkill.exe directly, wait for it, and include RunOnceId; remove cmd.exe wrapper to avoid shell parsing issues.
-RC2 smoke test hardening: add explicit stage diagnostics and bounded timeouts for EXE/MSI install and uninstall on Windows CI.
-RC2 EXE uninstall diagnostics: write Inno /LOG, list remaining files, and inspect log if installation directory remains after uninstall.
-RC2 USB opt-out & compact UI fix: local USB checkbox is not overridden by remote config snapshots; DOT4 Windows ports classify as USB; tests cover opt-out and local setting persistence; reduce labels, checkboxes, inputs and buttons font sizes.
+New UI refinement: all seven configuration checkboxes are aligned vertically in a single left-hand column, retaining compact typography and existing behavior.
