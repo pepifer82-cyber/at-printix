@@ -187,6 +187,8 @@ if (-not $uninstallText.Contains($newPreserveRule)) {
   throw "Silent-uninstall full-cleanup rule was not corrected."
 }
 [IO.File]::WriteAllText($installerScript,$uninstallText,[Text.UTF8Encoding]::new($true))
+# Refresh the in-memory script so the following UninstallRun insertion does not overwrite cleanup-rule changes.
+$installerText = [IO.File]::ReadAllText($installerScript)
 
 Write-Host "Inno Setup profile-path constant fixed and verified: {%USERPROFILE}."
 
