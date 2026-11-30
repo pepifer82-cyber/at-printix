@@ -219,6 +219,63 @@ jobs:
           if (-not $msi) { throw "MSI output not found." }
           Copy-Item $msi.FullName (Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.5.8.msi") -Force
 
+      - name: Smoke-test EXE and MSI uninstall process shutdown
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Wait-AgentState([bool]$ShouldBeRunning, [int]$TimeoutSeconds = 15) {
+            $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+            do {
+              $running = @(Get-Process -Name "ATPrinterAgent" -ErrorAction SilentlyContinue).Count -gt 0
+              if ($running -eq $ShouldBeRunning) { return }
+              Start-Sleep -Milliseconds 500
+            } while ([DateTime]::UtcNow -lt $deadline)
+            throw "ATPrinterAgent process state mismatch. Expected running=$ShouldBeRunning."
+          }
+          function Assert-RunValueRemoved {
+            $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+            $value = (Get-ItemProperty -Path $runKey -Name "ATPrinterAgent" -ErrorAction SilentlyContinue).ATPrinterAgent
+            if ($null -ne $value) { throw "ATPrinterAgent autorun registry value survived uninstall." }
+          }
+
+          # EXE path: install, ensure a background process exists, uninstall, verify shutdown and cleanup.
+          $exeInstaller = Join-Path $env:AGENT_ROOT "Instalar_ATPrinterAgent_v0.5.8.exe"
+          $exeTestDir = Join-Path $env:RUNNER_TEMP "ATPrintix-Uninstall-EXE"
+          $exeArgs = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", ("/DIR=" + [char]34 + $exeTestDir + [char]34))
+          $install = Start-Process -FilePath $exeInstaller -ArgumentList $exeArgs -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "EXE silent install failed: $($install.ExitCode)" }
+          $exeAgent = Join-Path $exeTestDir "ATPrinterAgent.exe"
+          if (-not (Test-Path $exeAgent)) { throw "EXE install did not create ATPrinterAgent.exe." }
+          if (@(Get-Process -Name "ATPrinterAgent" -ErrorAction SilentlyContinue).Count -eq 0) {
+            Start-Process -FilePath $exeAgent -ArgumentList "--background" -WindowStyle Hidden
+          }
+          Wait-AgentState $true
+          $uninstaller = Get-ChildItem $exeTestDir -Filter "unins*.exe" -File | Select-Object -First 1
+          if (-not $uninstaller) { throw "Inno Setup uninstaller was not created." }
+          $removeExe = Start-Process -FilePath $uninstaller.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+          if ($removeExe.ExitCode -ne 0) { throw "EXE silent uninstall failed: $($removeExe.ExitCode)" }
+          Wait-AgentState $false
+          if (Test-Path $exeTestDir) { throw "EXE installation directory survived uninstall." }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA "ATPrinterAgent")) { throw "EXE user data survived full uninstall." }
+          Assert-RunValueRemoved
+          Write-Host "EXE uninstall smoke test passed: process stopped, install folder and user data removed."
+
+          # MSI path: install, launch the installed agent, uninstall while it is running, verify shutdown.
+          $msi = Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.5.8.msi"
+          $msiInstall = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/i", ([char]34 + $msi + [char]34), "/qn", "/norestart") -Wait -PassThru
+          if ($msiInstall.ExitCode -notin @(0,3010)) { throw "MSI silent install failed: $($msiInstall.ExitCode)" }
+          $programFilesX86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
+          $msiAgent = Join-Path $programFilesX86 "A&T Printer Agent\ATPrinterAgent.exe"
+          if (-not (Test-Path $msiAgent)) { throw "MSI install did not create ATPrinterAgent.exe at the expected location." }
+          Start-Process -FilePath $msiAgent -ArgumentList "--background" -WindowStyle Hidden
+          Wait-AgentState $true
+          $msiRemove = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/x", ([char]34 + $msi + [char]34), "/qn", "/norestart") -Wait -PassThru
+          if ($msiRemove.ExitCode -notin @(0,3010)) { throw "MSI silent uninstall failed: $($msiRemove.ExitCode)" }
+          Wait-AgentState $false
+          if (Test-Path $msiAgent) { throw "MSI installation files survived uninstall." }
+          Assert-RunValueRemoved
+          Write-Host "MSI uninstall smoke test passed: running agent stopped and MSI files/autorun removed."
+
       - name: Verify both installers and create SHA-256 manifest
         shell: pwsh
         run: |
