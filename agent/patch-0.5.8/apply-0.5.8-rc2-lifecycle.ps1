@@ -225,7 +225,7 @@ if ($wxsText -notmatch '<util:CloseApplication\b') {
   $wxsText = $wxsText.Replace(
     '    <MediaTemplate EmbedCab="yes" />',
     '    <MediaTemplate EmbedCab="yes" />' + [Environment]::NewLine +
-    '    <util:CloseApplication Id="CloseATPrinterAgent" Target="ATPrinterAgent.exe" Description="A&T Printix Agent" CloseMessage="yes" ElevatedCloseMessage="yes" Timeout="3" TerminateProcess="1" RebootPrompt="no" />'
+    '    <util:CloseApplication Id="CloseATPrinterAgent" Target="ATPrinterAgent.exe" Description="A&amp;T Printix Agent" CloseMessage="yes" ElevatedCloseMessage="yes" Timeout="3" TerminateProcess="1" RebootPrompt="no" />'
   )
 }
 if ($wxsText -notmatch '<util:CloseApplication\b.*Target="ATPrinterAgent\.exe".*TerminateProcess="1".*RebootPrompt="no"') {
