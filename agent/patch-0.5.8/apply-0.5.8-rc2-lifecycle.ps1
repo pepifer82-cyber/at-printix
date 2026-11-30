@@ -176,4 +176,65 @@ if ([regex]::Matches($installerText, '\{%USERPROFILE\}', [Text.RegularExpression
 [IO.File]::WriteAllText($installerScript, $installerText, [Text.UTF8Encoding]::new($true))
 Write-Host "Inno Setup profile-path constant fixed and verified: {%USERPROFILE}."
 
+
+# Stop the tray/background process BEFORE uninstall deletes its executable.
+# [UninstallRun] is executed as the first uninstall step (not usPostUninstall).
+$uninstallRun = @'
+[UninstallRun]
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM ATPrinterAgent.exe"; Flags: runhidden waituntilterminated ignoreexitcode
+
+'@
+if ($installerText -notmatch '(?m)^\[UninstallRun\]\s*
+) {
+  $installerText = [regex]::Replace($installerText, '(?m)^\[UninstallDelete\]\s*
+, [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $uninstallRun + $m.Value }, 1)
+}
+if ($installerText -notmatch '(?im)^Filename:\s*"\{sys\}\\taskkill\.exe";\s*Parameters:\s*"/F /T /IM ATPrinterAgent\.exe";\s*Flags:\s*runhidden waituntilterminated ignoreexitcode\s*
+) {
+  throw "Inno Setup uninstall process-stop command was not inserted."
+}
+[IO.File]::WriteAllText($installerScript, $installerText, [Text.UTF8Encoding]::new($true))
+
+# MSI needs the same protection. WiX Util sends a close message and force-terminates
+# only this agent executable after a short timeout, during install/uninstall.
+$wxsPath = Join-Path $AgentRoot "InstallerMsi/Package.wxs"
+$wxsText = [IO.File]::ReadAllText($wxsPath)
+if ($wxsText -notmatch 'xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util"') {
+  $wxsText = $wxsText.Replace(
+    '<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">',
+    '<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">'
+  )
+}
+if ($wxsText -notmatch '<util:CloseApplication\b') {
+  $wxsText = $wxsText.Replace(
+    '    <MediaTemplate EmbedCab="yes" />',
+    '    <MediaTemplate EmbedCab="yes" />' + [Environment]::NewLine +
+    '    <util:CloseApplication Id="CloseATPrinterAgent" Target="ATPrinterAgent.exe" Description="A&T Printix Agent" CloseMessage="yes" ElevatedCloseMessage="yes" Timeout="3" TerminateProcess="1" RebootPrompt="no" />'
+  )
+}
+if ($wxsText -notmatch '<util:CloseApplication\b.*Target="ATPrinterAgent\.exe".*TerminateProcess="1".*RebootPrompt="no"') {
+  throw "WiX MSI process-close action was not inserted."
+}
+[IO.File]::WriteAllText($wxsPath,$wxsText,[Text.UTF8Encoding]::new($false))
+
+$wixProject = Join-Path $AgentRoot "InstallerMsi/ATPrintixAgentMsi.wixproj"
+$wixProjectText = [IO.File]::ReadAllText($wixProject)
+if ($wixProjectText -notmatch 'WixToolset\.Util\.wixext') {
+  $packageRef = @'
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="4.0.5" />
+  </ItemGroup>
+'@
+  $wixProjectText = $wixProjectText.Replace('</Project>', $packageRef + [Environment]::NewLine + '</Project>')
+}
+[IO.File]::WriteAllText($wixProject,$wixProjectText,[Text.UTF8Encoding]::new($false))
+
+$releaseNotes = Join-Path $AgentRoot "RELEASE_NOTES_0.5.8_RC2.md"
+$notes = [IO.File]::ReadAllText($releaseNotes)
+if ($notes -notmatch 'desinstalaci[oó]n.*proceso') {
+  $notes += [Environment]::NewLine + "- La desinstalación detiene el proceso del agente antes de borrar archivos; EXE e MSI incluyen cierre del proceso en desinstalación." + [Environment]::NewLine
+  [IO.File]::WriteAllText($releaseNotes,$notes,[Text.UTF8Encoding]::new($false))
+}
+Write-Host "Uninstall lifecycle fix applied and verified for Inno Setup EXE and WiX MSI."
+
 Write-Host "0.5.8 RC2 lifecycle and cache regression fixes applied."
