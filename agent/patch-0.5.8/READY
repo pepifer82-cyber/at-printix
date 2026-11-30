@@ -20,3 +20,4 @@ RC2 hotfix retry: correct PowerShell regex escaping in unsupported Inno Setup co
 RC2 uninstall fix: EXE UninstallRun kills ATPrinterAgent.exe before removing files; MSI uses WiX Util CloseApplication with timed termination. Rebuild both installers and source.
 RC2 uninstall MSI sequence correction: move WiX CloseApplications before InstallValidate so the tray process is stopped before RemoveFiles during uninstall.
 RC2 uninstall patch script corrected; rebuild after fixing lifecycle script parser syntax.
+RC2 uninstall completeness: do not preserve activation/autostart merely because uninstall is silent; only preserve on explicit /PRESERVEAGENTDATA. Rebuild both installers.
