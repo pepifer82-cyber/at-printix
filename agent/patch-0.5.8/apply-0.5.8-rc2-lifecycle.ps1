@@ -266,4 +266,201 @@ if ($notes -notmatch 'desinstalaci[oó]n.*proceso') {
 }
 Write-Host "Uninstall lifecycle fix applied and verified for Inno Setup EXE and WiX MSI."
 
+
+# USB control must be a real local opt-out. The remote configuration snapshot
+# may update network/windows scan settings, but must not silently re-enable USB
+# after the user unticks the checkbox. Explicit set_usb_control commands remain supported.
+Replace-InFile "src/AgentRuntime.cs" @'
+        if (_settings.UsbControlEnabled != snapshot.UsbControlEnabled) { _settings.UsbControlEnabled = snapshot.UsbControlEnabled; changed = true; }
+'@ @'
+        // UsbControlEnabled is controlled by the local checkbox. Do not overwrite
+        // the user's explicit USB opt-out with a stale cloud snapshot.
+'@ "keep local USB checkbox authoritative over remote snapshots"
+
+# DOT4 is a common USB printer port name in Windows. Classify it as USB so
+# includeUsb=false excludes those queues as well as USB001/USB002.
+Replace-InFile "src/Discovery/WindowsDiscovery.cs" @'
+                    if (transport == "usb" && !includeUsb) continue;
+                    if (transport != "usb" && !includeWindowsQueues) continue;
+'@ @'
+                    if (!ShouldIncludeTransport(transport, includeUsb, includeWindowsQueues)) continue;
+'@ "apply USB and Windows queue discovery switches"
+
+Replace-InFile "src/Discovery/WindowsDiscovery.cs" @'
+    internal static string Classify(string? port, bool isLocal, bool isNetwork)
+    {
+        if (port is not null && port.StartsWith("USB", StringComparison.OrdinalIgnoreCase)) return "usb";
+        if (port is not null && (port.Contains("WSD", StringComparison.OrdinalIgnoreCase) ||
+                                 port.StartsWith("IP_", StringComparison.OrdinalIgnoreCase))) return "ip";
+        if (isNetwork) return "ip";
+        if (isLocal) return "windows";
+        return "unknown";
+    }
+'@ @'
+    internal static string Classify(string? port, bool isLocal, bool isNetwork)
+    {
+        if (IsUsbPort(port)) return "usb";
+        if (port is not null && (port.Contains("WSD", StringComparison.OrdinalIgnoreCase) ||
+                                 port.StartsWith("IP_", StringComparison.OrdinalIgnoreCase))) return "ip";
+        if (isNetwork) return "ip";
+        if (isLocal) return "windows";
+        return "unknown";
+    }
+
+    internal static bool IsUsbPort(string? port)
+    {
+        var value = (port ?? "").Trim();
+        return value.StartsWith("USB", StringComparison.OrdinalIgnoreCase) ||
+               value.StartsWith("DOT4", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool ShouldIncludeTransport(string? transport, bool includeUsb, bool includeWindowsQueues)
+    {
+        return string.Equals(transport, "usb", StringComparison.OrdinalIgnoreCase)
+            ? includeUsb
+            : includeWindowsQueues;
+    }
+'@ "recognize DOT4 USB ports and enforce USB opt-out"
+
+Replace-InFile "src/UI/MainForm.cs" @'
+        _chkUsbControl = new CheckBox { Text = "Control USB: incluir USB y evitar duplicados con red", AutoSize = true, Location = new Point(310, y + 90) };
+'@ @'
+        _chkUsbControl = new CheckBox { Text = "Buscar impresoras conectadas por USB (USB001 / DOT4)", AutoSize = true, Location = new Point(310, y + 90) };
+'@ "make USB checkbox behavior explicit"
+
+# Reduce regular screen text while preserving the large A&T title and control readability.
+Replace-InFile "src/UI/ModernTheme.cs" @'
+        form.Font = new Font("Segoe UI", 9.25F);
+'@ @'
+        form.Font = new Font("Segoe UI", 8.5F);
+'@ "reduce base UI font"
+
+Replace-InFile "src/UI/ModernTheme.cs" @'
+            button.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+'@ @'
+            button.Font = new Font("Segoe UI Semibold", 8F, FontStyle.Bold);
+'@ "reduce button text"
+
+Replace-InFile "src/UI/ModernTheme.cs" @'
+            textBox.Font = new Font("Segoe UI", 9F);
+'@ @'
+            textBox.Font = new Font("Segoe UI", 8.5F);
+'@ "reduce input text"
+
+Replace-InFile "src/UI/ModernTheme.cs" @'
+            combo.Font = new Font("Segoe UI", 9F);
+'@ @'
+            combo.Font = new Font("Segoe UI", 8.5F);
+'@ "reduce combo text"
+
+Replace-InFile "src/UI/ModernTheme.cs" @'
+            list.BorderStyle = BorderStyle.FixedSingle;
+'@ @'
+            list.BorderStyle = BorderStyle.FixedSingle;
+            list.Font = new Font("Segoe UI", 8.5F);
+'@ "reduce list text"
+
+Replace-InFile "src/UI/ModernTheme.cs" @'
+            group.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+'@ @'
+            group.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+'@ "reduce group headings"
+
+Replace-InFile "src/UI/ModernTheme.cs" @'
+        else if (control is CheckBox check)
+        {
+            check.BackColor = Color.Transparent;
+            check.ForeColor = Text;
+        }
+'@ @'
+        else if (control is CheckBox check)
+        {
+            check.BackColor = Color.Transparent;
+            check.ForeColor = Text;
+            check.Font = new Font("Segoe UI", 8.25F, check.Font.Style);
+        }
+'@ "reduce checkbox text"
+
+Replace-InFile "src/UI/ModernTheme.cs" @'
+        else if (control is Label label)
+        {
+            label.ForeColor = Equals(label.Tag, "at-hero") ? HeroText :
+                Equals(label.Tag, "at-subtitle") ? Muted :
+                Equals(label.Tag, "at-version") ? Accent : Muted;
+        }
+'@ @'
+        else if (control is Label label)
+        {
+            if (Equals(label.Tag, "at-subtitle"))
+                label.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
+            else if (Equals(label.Tag, "at-version"))
+                label.Font = new Font("Segoe UI Semibold", 7.75F, FontStyle.Bold);
+            else if (!Equals(label.Tag, "at-hero"))
+                label.Font = new Font(label.Font.FontFamily, 8.25F, label.Font.Style);
+
+            label.ForeColor = Equals(label.Tag, "at-hero") ? HeroText :
+                Equals(label.Tag, "at-subtitle") ? Muted :
+                Equals(label.Tag, "at-version") ? Accent : Muted;
+        }
+'@ "reduce regular label text"
+
+# Add regression coverage for DOT4 ports, USB exclusion, and saved local opt-out.
+$discoveryTests = Join-Path $AgentRoot "tests/AgentCore.Tests/DiscoveryTests.cs"
+$discoveryText = [IO.File]::ReadAllText($discoveryTests).Replace($crlf,$lf)
+if (-not $discoveryText.Contains('[InlineData("DOT4_001", true, false, "usb")]')) {
+  $discoveryText = $discoveryText.Replace(
+    '[InlineData("USB001", true, false, "usb")]',
+    '[InlineData("USB001", true, false, "usb")]' + $lf +
+    '    [InlineData("DOT4_001", true, false, "usb")]' + $lf +
+    '    [InlineData("DOT4_002", true, false, "usb")]'
+  )
+}
+$filterTest = @'
+    [Theory]
+    [InlineData("usb", false, true, false)]
+    [InlineData("USB", false, false, false)]
+    [InlineData("ip", false, true, true)]
+    [InlineData("windows", false, true, true)]
+    public void Usb_off_excludes_usb_but_keeps_non_usb_windows_queues(string transport, bool includeUsb, bool includeWindows, bool expected)
+        => Assert.Equal(expected, WindowsDiscovery.ShouldIncludeTransport(transport, includeUsb, includeWindows));
+
+'@
+if (-not $discoveryText.Contains("Usb_off_excludes_usb_but_keeps_non_usb_windows_queues")) {
+  $insertAt = $discoveryText.LastIndexOf("}")
+  if ($insertAt -lt 0) { throw "DiscoveryTests class terminator missing." }
+  $discoveryText = $discoveryText.Insert($insertAt,$lf+$filterTest)
+}
+[IO.File]::WriteAllText($discoveryTests,$discoveryText,[Text.UTF8Encoding]::new($true))
+
+$settingsTests = Join-Path $AgentRoot "tests/AgentCore.Tests/AgentSettingsStoreTests.cs"
+$settingsText = [IO.File]::ReadAllText($settingsTests).Replace($crlf,$lf)
+$usbSettingsTest = @'
+    [Fact]
+    public void Usb_deshabilitado_permanece_deshabilitado_al_guardar_y_cargar()
+    {
+        var file = Path.Combine(_tempDir, "config-usb.json");
+        var store = Store(file);
+        var settings = new AgentSettings { UsbControlEnabled = false };
+
+        store.Save(settings);
+
+        Assert.False(store.Load().UsbControlEnabled);
+    }
+
+'@
+if (-not $settingsText.Contains("Usb_deshabilitado_permanece_deshabilitado_al_guardar_y_cargar")) {
+  $insertAt = $settingsText.LastIndexOf("}")
+  if ($insertAt -lt 0) { throw "AgentSettingsStoreTests class terminator missing." }
+  $settingsText = $settingsText.Insert($insertAt,$lf+$usbSettingsTest)
+}
+[IO.File]::WriteAllText($settingsTests,$settingsText,[Text.UTF8Encoding]::new($true))
+
+$releaseNotes = Join-Path $AgentRoot "RELEASE_NOTES_0.5.8_RC2.md"
+$notes = [IO.File]::ReadAllText($releaseNotes)
+$notes += [Environment]::NewLine +
+  "- USB desactivado desde la casilla local: no se vuelve a habilitar por una instantánea remota antigua; se excluyen también los puertos Windows DOT4." + [Environment]::NewLine +
+  "- Tipografía general de la interfaz reducida para una configuración más compacta." + [Environment]::NewLine
+[IO.File]::WriteAllText($releaseNotes,$notes,[Text.UTF8Encoding]::new($false))
+Write-Host "USB opt-out, DOT4 detection, compact typography and regression tests applied."
+
 Write-Host "0.5.8 RC2 lifecycle and cache regression fixes applied."
