@@ -463,4 +463,41 @@ $notes += [Environment]::NewLine +
 [IO.File]::WriteAllText($releaseNotes,$notes,[Text.UTF8Encoding]::new($false))
 Write-Host "USB opt-out, DOT4 detection, compact typography and regression tests applied."
 
+
+
+# Put every discovery/configuration checkbox in one aligned vertical column.
+Replace-InFile "src/UI/MainForm.cs" @'
+        _chkSnmp = new CheckBox { Text = "Consultar SNMP para IP: nombre, serial, contador y tóner", AutoSize = true, Location = new Point(24, y) };
+        _chkStartup = new CheckBox { Text = "Iniciar automáticamente con Windows", AutoSize = true, Location = new Point(24, y + 30) };
+        _chkScan = new CheckBox { Text = "Buscar automáticamente si aún no hay inventario guardado", AutoSize = true, Location = new Point(24, y + 60) };
+        _chkWindowsScan = new CheckBox { Text = "Buscar también impresoras instaladas en esta PC", AutoSize = true, Location = new Point(310, y) };
+        _chkNetworkScan = new CheckBox { Text = "Buscar impresoras directamente en la red", AutoSize = true, Location = new Point(310, y + 30) };
+        _chkNetworkOnStart = new CheckBox { Text = "Forzar una búsqueda completa única en el próximo inicio de Windows", AutoSize = true, Location = new Point(310, y + 60) };
+        _chkUsbControl = new CheckBox { Text = "Buscar impresoras conectadas por USB (USB001 / DOT4)", AutoSize = true, Location = new Point(310, y + 90) };
+        panel.Controls.Add(_chkSnmp);
+        panel.Controls.Add(_chkStartup);
+        panel.Controls.Add(_chkScan);
+        panel.Controls.Add(_chkWindowsScan);
+        panel.Controls.Add(_chkNetworkScan);
+        panel.Controls.Add(_chkNetworkOnStart);
+        panel.Controls.Add(_chkUsbControl);
+        y += 135;
+'@ @'
+        _chkSnmp = new CheckBox { Text = "Consultar SNMP para IP: nombre, serial, contador y tóner", AutoSize = true, Location = new Point(24, y) };
+        _chkStartup = new CheckBox { Text = "Iniciar automáticamente con Windows", AutoSize = true, Location = new Point(24, y + 30) };
+        _chkScan = new CheckBox { Text = "Buscar automáticamente si aún no hay inventario guardado", AutoSize = true, Location = new Point(24, y + 60) };
+        _chkWindowsScan = new CheckBox { Text = "Buscar también impresoras instaladas en esta PC", AutoSize = true, Location = new Point(24, y + 90) };
+        _chkNetworkScan = new CheckBox { Text = "Buscar impresoras directamente en la red", AutoSize = true, Location = new Point(24, y + 120) };
+        _chkNetworkOnStart = new CheckBox { Text = "Forzar una búsqueda completa única en el próximo inicio de Windows", AutoSize = true, Location = new Point(24, y + 150) };
+        _chkUsbControl = new CheckBox { Text = "Buscar impresoras conectadas por USB (USB001 / DOT4)", AutoSize = true, Location = new Point(24, y + 180) };
+        panel.Controls.Add(_chkSnmp);
+        panel.Controls.Add(_chkStartup);
+        panel.Controls.Add(_chkScan);
+        panel.Controls.Add(_chkWindowsScan);
+        panel.Controls.Add(_chkNetworkScan);
+        panel.Controls.Add(_chkNetworkOnStart);
+        panel.Controls.Add(_chkUsbControl);
+        y += 225;
+'@ "stack all seven configuration checkboxes in one vertical column"
+
 Write-Host "0.5.8 RC2 lifecycle and cache regression fixes applied."
