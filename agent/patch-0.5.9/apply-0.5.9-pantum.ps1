@@ -159,11 +159,27 @@ Replace-Once "src/Discovery/NetworkDiscovery.cs" @'
                 $"preconsulta HTTP completada ({httpWarmupSource}); el dispositivo no devolvio un contador total por SNMP/PJL/IPP/HTTP");
 '@ "preflight diagnostic"
 
-Replace-Once "src/Discovery/NetworkDiscovery.cs" @'
+$counterSourceOld = @'
+        foreach (var candidate in Candidates(
+                     PrinterOidRegistry.CounterObjects(vendor),
+                     PrinterOidRegistry.GlobalCounterObjects))
+        {
+            var result = await ReadNumericCandidateAsync(client, candidate, ct).ConfigureAwait(false);
+            if (TryReadNonNegativeNumber(result) is { } value)
                 return (value, "snmp:" + candidate.Oid);
-'@ @'
+        }
+'@
+$counterSourceNew = @'
+        foreach (var candidate in Candidates(
+                     PrinterOidRegistry.CounterObjects(vendor),
+                     PrinterOidRegistry.GlobalCounterObjects))
+        {
+            var result = await ReadNumericCandidateAsync(client, candidate, ct).ConfigureAwait(false);
+            if (TryReadNonNegativeNumber(result) is { } value)
                 return (value, "snmp:" + (result?.Oid ?? candidate.Oid));
-'@ "actual total counter OID"
+        }
+'@
+Replace-Once "src/Discovery/NetworkDiscovery.cs" $counterSourceOld $counterSourceNew "actual total counter OID"
 
 Replace-Once "src/Discovery/NetworkDiscovery.cs" @'
             printer.ColorCounterSource = "snmp:" + candidate.Oid;
