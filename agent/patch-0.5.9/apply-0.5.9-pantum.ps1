@@ -30,19 +30,23 @@ $httpWarmup = @'
     /// It follows no redirects, reads no body, and never treats HTTP as a counter.
     /// </summary>
     internal static async Task<string?> WarmUpAsync(
-        string host, IReadOnlySet<int> openPorts, int timeoutMs, CancellationToken ct)
+        string host, IReadOnlySet<int> openPorts, int timeoutMs, CancellationToken ct,
+        HttpMessageHandler? testHandler = null)
     {
         if (openPorts is null || openPorts.Count == 0 ||
             (!openPorts.Contains(80) && !openPorts.Contains(443)))
             return null;
 
-        using var handler = new HttpClientHandler
+        var handler = testHandler ?? new HttpClientHandler
         {
             AllowAutoRedirect = false,
             UseCookies = false,
             UseDefaultCredentials = false
         };
-        using var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        using var client = new HttpClient(handler, disposeHandler: testHandler is null)
+        {
+            Timeout = Timeout.InfiniteTimeSpan
+        };
         var budgetMs = Math.Clamp(timeoutMs + 200, 500, 1200);
 
         foreach (var (port, scheme) in new[] { (80, "http"), (443, "https") }
