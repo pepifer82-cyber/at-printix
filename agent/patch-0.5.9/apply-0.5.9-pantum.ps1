@@ -116,27 +116,19 @@ $newProbe = @'
                 ip, ports, ScanTimeoutMs, ct).ConfigureAwait(false);
 
         // The first SNMP packet is sent only after the optional HTTP preflight.
-        var objectTask = probeClient.GetSystemObjectIdAsync(ct);
-        var sysNameTask = probeClient.GetAsync(StandardOids.SysName, ct);
-        var sysDescrTask = probeClient.GetAsync(StandardOids.SysDescription, ct);
-        await Task.WhenAll(objectTask, sysNameTask, sysDescrTask).ConfigureAwait(false);
-
-        var sysObject = await objectTask.ConfigureAwait(false);
-        var sysName = await sysNameTask.ConfigureAwait(false);
-        var sysDescr = await sysDescrTask.ConfigureAwait(false);
+        // Keep SNMP requests sequential on the same client/socket.
+        var sysObject = await probeClient.GetSystemObjectIdAsync(ct).ConfigureAwait(false);
+        var sysName = await probeClient.GetAsync(StandardOids.SysName, ct).ConfigureAwait(false);
+        var sysDescr = await probeClient.GetAsync(StandardOids.SysDescription, ct).ConfigureAwait(false);
 
         // Retry once: some firmware starts its SNMP agent shortly after GET /.
         if (httpWarmupSource is not null && string.IsNullOrWhiteSpace(sysObject) &&
             sysName is not { Success: true } && sysDescr is not { Success: true })
         {
-            await Task.Delay(180, ct).ConfigureAwait(false);
-            var retryObjectTask = probeClient.GetSystemObjectIdAsync(ct);
-            var retryNameTask = probeClient.GetAsync(StandardOids.SysName, ct);
-            var retryDescrTask = probeClient.GetAsync(StandardOids.SysDescription, ct);
-            await Task.WhenAll(retryObjectTask, retryNameTask, retryDescrTask).ConfigureAwait(false);
-            sysObject = await retryObjectTask.ConfigureAwait(false);
-            sysName = await retryNameTask.ConfigureAwait(false);
-            sysDescr = await retryDescrTask.ConfigureAwait(false);
+            await Task.Delay(250, ct).ConfigureAwait(false);
+            sysObject = await probeClient.GetSystemObjectIdAsync(ct).ConfigureAwait(false);
+            sysName = await probeClient.GetAsync(StandardOids.SysName, ct).ConfigureAwait(false);
+            sysDescr = await probeClient.GetAsync(StandardOids.SysDescription, ct).ConfigureAwait(false);
         }
 
         var detection = VendorDetector.Detect(sysObject);
