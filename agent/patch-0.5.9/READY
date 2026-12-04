@@ -1,0 +1,1 @@
+A&T Printix Agent 0.5.9 Pantum Counter RC1. Build from verified 0.5.8 RC2 source; HTTP GET / preflight before SNMP, one bounded SNMP retry, vendor text fallback, Pantum scalar counter .0 fallback, regression tests. Physical BM5100FDW validation is still required.
