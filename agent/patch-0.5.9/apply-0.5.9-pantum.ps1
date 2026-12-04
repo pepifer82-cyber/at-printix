@@ -261,6 +261,155 @@ Replace-All "verify-build.ps1" "0.5.8" "0.5.9"
 Replace-All "README.txt" "A&T PRINTIX AGENT 0.5.8" "A&T PRINTIX AGENT 0.5.9"
 Replace-All "README.txt" "Instalar_ATPrinterAgent_v0.5.8.exe" "Instalar_ATPrinterAgent_v0.5.9.exe"
 
+$installRunOld = @'
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--background"; Flags: nowait runasoriginaluser; Check: ShouldStartAgentAfterInstall();
+'@
+$installRunNew = @'
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--background"; Flags: nowait runasoriginaluser postinstall; Description: "Iniciar A&T Printix Agent en segundo plano al finalizar"; Check: ShouldStartAgentAfterInstall();
+'@
+Replace-Once "AandTPrinterAgent.iss" $installRunOld $installRunNew "launch only after Finish"
+
+$currentUninstallHelpers = @'
+function FindCurrentUninstaller(Root: Integer; var Uninstaller: String; var Found: Boolean): Boolean;
+var
+  Names: TArrayOfString;
+  i: Integer;
+  Base, key: String;
+begin
+  Result := True;
+  Found := False;
+  Uninstaller := '';
+  Base := 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
+  if not RegGetSubkeyNames(Root, Base, Names) then Exit;
+  for i := 0 to GetArrayLength(Names) - 1 do
+    if Pos(CurrentAppIdNeedle, Uppercase(Names[i])) > 0 then
+    begin
+      Found := True;
+      key := Base + '\' + Names[i];
+      Result := GetQuietOrNormalUninstall(Root, key, Uninstaller);
+      Exit;
+    end;
+end;
+
+function ExtractUninstallerExe(const CommandLine: String): String;
+var
+  s: String;
+  q: Integer;
+begin
+  s := Trim(CommandLine);
+  Result := '';
+  if s = '' then Exit;
+  if Copy(s, 1, 1) = '"' then
+  begin
+    q := Pos('"', Copy(s, 2, Length(s)));
+    if q > 0 then Result := Copy(s, 2, q - 1)
+    else Result := StripOuterQuotes(s);
+  end
+  else
+  begin
+    q := Pos(' ', s);
+    if q > 0 then Result := Copy(s, 1, q - 1)
+    else Result := s;
+  end;
+end;
+
+procedure StopRunningAgent();
+var
+  rcode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'),
+       '/F /T /IM ATPrinterAgent.exe', '', SW_HIDE, ewWaitUntilTerminated, rcode);
+  Log('Proceso anterior ATPrinterAgent.exe detenido (codigo ' + IntToStr(rcode) + ').');
+end;
+
+function UninstallCurrentAgentFromRoot(Root: Integer): Boolean;
+var
+  commandLine, exePath, params: String;
+  rcode: Integer;
+  found: Boolean;
+begin
+  Result := True;
+  if not FindCurrentUninstaller(Root, commandLine, found) then
+  begin
+    Result := False;
+    Log('La instalación actual aparece en el registro, pero no informa un desinstalador.');
+    Exit;
+  end;
+  if not found then Exit;
+
+  exePath := ExtractUninstallerExe(commandLine);
+  if (exePath = '') or (not FileExists(exePath)) then
+  begin
+    Result := False;
+    Log('No se encuentra el desinstalador anterior: ' + exePath);
+    Exit;
+  end;
+
+  params := '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES';
+  if not FullCleanRequested then
+    params := params + ' /PRESERVEAGENTDATA';
+
+  if Exec(exePath, params, '', SW_HIDE, ewWaitUntilTerminated, rcode) and (rcode = 0) then
+  begin
+    Result := True;
+    Log('Instalacion anterior desinstalada correctamente: ' + exePath);
+  end
+  else
+  begin
+    Result := False;
+    Log('Fallo al desinstalar la version anterior. Codigo: ' + IntToStr(rcode));
+  end;
+end;
+
+'@
+Replace-Once "AandTPrinterAgent.iss" @'
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+'@ ($currentUninstallHelpers + @'
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+'@) "clean uninstall helpers"
+
+$prepareOld = @'
+begin
+  Result := '';
+
+  List := TStringList.Create;
+'@
+$prepareNew = @'
+begin
+  Result := '';
+
+  { Detener el proceso anterior y retirar la instalación 0.5.x antes de copiar
+    archivos nuevos. Por defecto se conserva serial/configuración; /FULLCLEAN
+    elimina también esos datos de forma explícita. }
+  StopRunningAgent();
+  DeleteUpdateTask();
+  if not UninstallCurrentAgentFromRoot(HKEY_LOCAL_MACHINE) then
+  begin
+    Result := 'No se pudo desinstalar la version actual de A&T Printix Agent. Cerrá el agente e intentá nuevamente.';
+    Exit;
+  end;
+  if not UninstallCurrentAgentFromRoot(HKEY_CURRENT_USER) then
+  begin
+    Result := 'No se pudo desinstalar la version actual de A&T Printix Agent. Cerrá el agente e intentá nuevamente.';
+    Exit;
+  end;
+  StopRunningAgent();
+
+  List := TStringList.Create;
+'@
+Replace-Once "AandTPrinterAgent.iss" $prepareOld $prepareNew "run full prior uninstall"
+
+$issPath = Join-Path $AgentRoot "AandTPrinterAgent.iss"
+$issText = [IO.File]::ReadAllText($issPath)
+foreach ($required in @(
+    'postinstall',
+    'UninstallCurrentAgentFromRoot',
+    'PRESERVEAGENTDATA',
+    'StopRunningAgent'
+)) {
+    if (-not $issText.Contains($required)) { throw "Installer check failed: missing $required" }
+}
+
 $tests = @'
 using System.Net;
 using System.Net.Http;
