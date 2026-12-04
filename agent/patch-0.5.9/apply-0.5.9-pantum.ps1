@@ -270,19 +270,21 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--background"; Flags: nowait run
 Replace-Once "AandTPrinterAgent.iss" $installRunOld $installRunNew "launch only after Finish"
 
 $currentUninstallHelpers = @'
-function FindCurrentUninstaller(Root: Integer; var Uninstaller: String): Boolean;
+function FindCurrentUninstaller(Root: Integer; var Uninstaller: String; var Found: Boolean): Boolean;
 var
   Names: TArrayOfString;
   i: Integer;
   Base, key: String;
 begin
-  Result := False;
+  Result := True;
+  Found := False;
   Uninstaller := '';
   Base := 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
   if not RegGetSubkeyNames(Root, Base, Names) then Exit;
   for i := 0 to GetArrayLength(Names) - 1 do
     if Pos(CurrentAppIdNeedle, Uppercase(Names[i])) > 0 then
     begin
+      Found := True;
       key := Base + '\' + Names[i];
       Result := GetQuietOrNormalUninstall(Root, key, Uninstaller);
       Exit;
@@ -324,9 +326,16 @@ function UninstallCurrentAgentFromRoot(Root: Integer): Boolean;
 var
   commandLine, exePath, params: String;
   rcode: Integer;
+  found: Boolean;
 begin
   Result := True;
-  if not FindCurrentUninstaller(Root, commandLine) then Exit;
+  if not FindCurrentUninstaller(Root, commandLine, found) then
+  begin
+    Result := False;
+    Log('La instalación actual aparece en el registro, pero no informa un desinstalador.');
+    Exit;
+  end;
+  if not found then Exit;
 
   exePath := ExtractUninstallerExe(commandLine);
   if (exePath = '') or (not FileExists(exePath)) then
@@ -353,6 +362,11 @@ begin
 end;
 
 '@
+Replace-Once "AandTPrinterAgent.iss" @'
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+'@ ($currentUninstallHelpers + @'
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+'@) "clean uninstall helpers"
 
 $prepareOld = @'
 begin
@@ -364,9 +378,9 @@ $prepareNew = @'
 begin
   Result := '';
 
-  { Stop tray/background processes and remove the existing 0.5.x installation
-    before copying the new files. Activation/configuration are kept by default;
-    /FULLCLEAN is the explicit path that removes them as well. }
+  { Detener el proceso anterior y retirar la instalación 0.5.x antes de copiar
+    archivos nuevos. Por defecto se conserva serial/configuración; /FULLCLEAN
+    elimina también esos datos de forma explícita. }
   StopRunningAgent();
   DeleteUpdateTask();
   if not UninstallCurrentAgentFromRoot(HKEY_LOCAL_MACHINE) then
@@ -385,8 +399,7 @@ begin
 '@
 Replace-Once "AandTPrinterAgent.iss" $prepareOld $prepareNew "run full prior uninstall"
 
-$issChecks = @'
-$issPath = Join-Path $env:AGENT_ROOT "AandTPrinterAgent.iss"
+$issPath = Join-Path $AgentRoot "AandTPrinterAgent.iss"
 $issText = [IO.File]::ReadAllText($issPath)
 foreach ($required in @(
     'postinstall',
@@ -397,8 +410,7 @@ foreach ($required in @(
     if (-not $issText.Contains($required)) { throw "Installer check failed: missing $required" }
 }
 
-'@
-$marker = "$tests = @'"
+$tests = @'"
 if (-not $c.Contains($marker)) { throw "PowerShell patch insertion point not found." }
 $c = $c.Replace($marker, $installChanges + $currentUninstallHelpers + $prepareReplace + $issChecks + $marker)
 
