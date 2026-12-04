@@ -91,6 +91,27 @@ jobs:
           $exe = Join-Path $env:AGENT_ROOT "Instalar_ATPrinterAgent_v0.5.9.exe"
           if (-not (Test-Path $exe)) { throw "Universal EXE installer was not produced." }
 
+      - name: Verify universal EXE and upload it before the optional MSI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = Join-Path $env:AGENT_ROOT "Instalar_ATPrinterAgent_v0.5.9.exe"
+          if (-not (Test-Path $exe)) { throw "Universal EXE installer is missing." }
+          if ((Get-Item $exe).Length -lt 50000000) { throw "Universal EXE installer is unexpectedly small." }
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Instalar_ATPrinterAgent_v0.5.9.exe" | Set-Content (Join-Path $env:AGENT_ROOT "SHA256_EXE.txt") -Encoding ASCII
+          Write-Host "EXE SHA-256: $hash"
+
+      - name: Upload universal EXE installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: AandT-Printix-Agent-0.5.9-RC1-EXE
+          if-no-files-found: error
+          path: |
+            agent-v0.5.9/Instalar_ATPrinterAgent_v0.5.9.exe
+            agent-v0.5.9/SHA256_EXE.txt
+          retention-days: 30
+
       - name: Build x86 MSI
         shell: pwsh
         run: |
