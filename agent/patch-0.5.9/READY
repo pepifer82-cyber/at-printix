@@ -1,1 +1,2 @@
 A&T Printix Agent 0.5.9 Pantum Counter RC1. Download verified 0.5.8 RC2 source, apply HTTP GET / preflight before SNMP, one bounded retry, vendor text fallback, Pantum scalar .0 counter fallback and regression tests. Physical Pantum BM5100FDW testing remains required.
+RC1 CI trigger: execute Windows tests and produce internal artifacts only; require physical printer check before release.
