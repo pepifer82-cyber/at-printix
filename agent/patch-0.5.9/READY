@@ -1,0 +1,1 @@
+A&T Printix Agent 0.5.9 Pantum Counter RC1 final build request. Source from verified 0.5.8 RC2. HTTP GET / preflight before SNMP, sequential SNMP reads, bounded retry, vendor text fallback, Pantum global counter OID and scalar .0 fallback. Run Windows tests, build x86/x64 EXE and MSI; no release promotion without physical BM5100FDW test.
