@@ -410,10 +410,6 @@ foreach ($required in @(
     if (-not $issText.Contains($required)) { throw "Installer check failed: missing $required" }
 }
 
-$tests = @'"
-if (-not $c.Contains($marker)) { throw "PowerShell patch insertion point not found." }
-$c = $c.Replace($marker, $installChanges + $currentUninstallHelpers + $prepareReplace + $issChecks + $marker)
-
 $tests = @'
 using System.Net;
 using System.Net.Http;
