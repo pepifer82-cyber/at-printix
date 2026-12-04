@@ -219,7 +219,10 @@ Replace-Once "src/Discovery/NetworkDiscovery.cs" @'
 '@ @'
             // The vendor MIB may document the scalar column without its .0
             // instance. Try both, keeping the exact successful OID in the source.
-            foreach (var oid in ScalarObjectIdCandidates(candidate.Oid))
+            var candidates = candidate.Oid.StartsWith("1.3.6.1.4.1.40093.", StringComparison.Ordinal)
+                ? ScalarObjectIdCandidates(candidate.Oid)
+                : new[] { candidate.Oid };
+            foreach (var oid in candidates)
             {
                 var direct = await client.GetAsync(oid, ct).ConfigureAwait(false);
                 if (TryReadNonNegativeNumber(direct) is not null) return direct;
