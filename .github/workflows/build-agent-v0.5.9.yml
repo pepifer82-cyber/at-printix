@@ -219,14 +219,14 @@ jobs:
           $candidates = Get-ChildItem (Join-Path $env:AGENT_ROOT "InstallerMsi/bin") -Recurse -File -Filter "AT_Printix_Agent_0.5.9.msi"
           $msi = $candidates | Select-Object -First 1
           if (-not $msi) { throw "MSI output not found." }
-          Copy-Item $msi.FullName (Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.5.8.msi") -Force
+          Copy-Item $msi.FullName (Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.5.9.msi") -Force
 
       - name: Verify both installers and create SHA-256 manifest
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $exe = Join-Path $env:AGENT_ROOT "Instalar_ATPrinterAgent_v0.5.8.exe"
-          $msi = Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.5.8.msi"
+          $exe = Join-Path $env:AGENT_ROOT "Instalar_ATPrinterAgent_v0.5.9.exe"
+          $msi = Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.5.9.msi"
           foreach ($file in @($exe, $msi)) {
             if (-not (Test-Path $file)) { throw "Missing installer: $file" }
             if ((Get-Item $file).Length -lt 50000) { throw "Installer unexpectedly small: $file" }
@@ -247,7 +247,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $stage = Join-Path $env:RUNNER_TEMP "AandT_Printix_Agent_v0.5.8_RC2_source"
+          $stage = Join-Path $env:RUNNER_TEMP "AandT_Printix_Agent_v0.5.9_RC1_source"
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
           foreach ($folder in @("src","tests","InstallerMsi")) {
             $source = Join-Path $env:AGENT_ROOT $folder
@@ -279,10 +279,10 @@ jobs:
           name: AandT-Printix-Agent-0.5.9-RC1
           if-no-files-found: error
           path: |
-            agent-v0.5.6/Instalar_ATPrinterAgent_v0.5.8.exe
-            agent-v0.5.6/AT_Printix_Agent_0.5.8.msi
+            agent-v0.5.6/Instalar_ATPrinterAgent_v0.5.9.exe
+            agent-v0.5.6/AT_Printix_Agent_0.5.9.msi
             agent-v0.5.6/SHA256_INSTALLERS.txt
-            agent-v0.5.6/AandT_Printix_Agent_v0.5.8_RC2_source.zip
+            agent-v0.5.6/AandT_Printix_Agent_v0.5.9_RC1_source.zip
           retention-days: 30
 
       - name: Publish release from this isolated branch
@@ -292,13 +292,13 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $tag = "agent-v0.5.9-rc1"
-          $exe = Join-Path $env:AGENT_ROOT "Instalar_ATPrinterAgent_v0.5.8.exe"
-          $msi = Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.5.8.msi"
+          $exe = Join-Path $env:AGENT_ROOT "Instalar_ATPrinterAgent_v0.5.9.exe"
+          $msi = Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.5.9.msi"
           $hashes = Join-Path $env:AGENT_ROOT "SHA256_INSTALLERS.txt"
           gh release view $tag --repo pepifer82-cyber/at-printix *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $exe $msi $hashes (Join-Path $env:AGENT_ROOT "AandT_Printix_Agent_v0.5.8_RC2_source.zip") --repo pepifer82-cyber/at-printix --clobber
+            gh release upload $tag $exe $msi $hashes (Join-Path $env:AGENT_ROOT "AandT_Printix_Agent_v0.5.9_RC1_source.zip") --repo pepifer82-cyber/at-printix --clobber
           } else {
-            gh release create $tag $exe $msi $hashes (Join-Path $env:AGENT_ROOT "AandT_Printix_Agent_v0.5.8_RC2_source.zip") --repo pepifer82-cyber/at-printix --title "A&T Printix Agent 0.5.9 — Pantum Counter RC1" --notes "Candidate 0.5.9 RC1: HTTP GET / preflight before first SNMP request for supported print+web endpoints, one bounded SNMP identity retry, sysName/sysDescr vendor detection, Pantum BM5100 lifetime counter scalar .0 fallback, and regression tests. Requires physical BM5100FDW validation before promotion to stable. EXE selects native x86/x64. MSI is x86 and works on x86/x64 Windows. Unsigned: A&T private code-signing certificate was not available to the build runner." --prerelease --target $env:GITHUB_SHA
+            gh release create $tag $exe $msi $hashes (Join-Path $env:AGENT_ROOT "AandT_Printix_Agent_v0.5.9_RC1_source.zip") --repo pepifer82-cyber/at-printix --title "A&T Printix Agent 0.5.9 — Pantum Counter RC1" --notes "Candidate 0.5.9 RC1: HTTP GET / preflight before first SNMP request for supported print+web endpoints, one bounded SNMP identity retry, sysName/sysDescr vendor detection, Pantum BM5100 lifetime counter scalar .0 fallback, and regression tests. Requires physical BM5100FDW validation before promotion to stable. EXE selects native x86/x64. MSI is x86 and works on x86/x64 Windows. Unsigned: A&T private code-signing certificate was not available to the build runner." --prerelease --target $env:GITHUB_SHA
           }
           if ($LASTEXITCODE -ne 0) { throw "GitHub release upload/create failed." }
