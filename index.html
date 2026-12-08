@@ -5360,13 +5360,11 @@ function aggregateCounterPeriodRows(dailyRows){
     }
   }
   return [...groups.values()].map(item=>{
-    // Preferimos la suma de diferencias guardadas entre lecturas. Solo si no hay
-    // ninguna diferencia calculable usamos el delta inicial-final del período.
-    let totalPrinted=item._has__print?item._print:null;
-    if(totalPrinted===null){
-      const first=numOrNull(item.first_page_count), last=numOrNull(item.last_page_count);
-      if(first!==null&&last!==null&&last>=first)totalPrinted=last-first;
-    }
+    // El total del período debe salir del contador final menos el inicial.
+    // La suma diaria queda solo como respaldo cuando falta uno de los extremos.
+    const first=numOrNull(item.first_page_count), last=numOrNull(item.last_page_count);
+    let totalPrinted=(first!==null&&last!==null&&last>=first)?last-first:null;
+    if(totalPrinted===null&&item._has__print)totalPrinted=item._print;
     item.total_general_pages=totalPrinted;
     if(printerIsColor(item)){
       item.total_black_pages=item._has__black?item._black:0;
