@@ -5237,7 +5237,7 @@ function counterColumnValue(column,row){
 }
 
 function aggregateCounterPeriodRows(dailyRows){
-  const project=projects.find(x=>String(x.id)===String(currentProjectId));
+  const project=findCounterProject(counterProjectId||currentProjectId);
   const projectName=project?.name||project?.project_name||project?.nombre||'—';
   const groups=new Map();
   const ordered=[...dailyRows].sort((a,b)=>
@@ -5360,11 +5360,11 @@ function aggregateCounterPeriodRows(dailyRows){
     }
   }
   return [...groups.values()].map(item=>{
-    // El total del período debe salir del contador final menos el inicial.
-    // La suma diaria queda solo como respaldo cuando falta uno de los extremos.
+    // El consumo del período se calcula únicamente con el contador acumulado:
+    // final - inicial. No sumar incrementos diarios: una lectura SNMP ajena,
+    // duplicada o con contador reiniciado puede inflar el resultado.
     const first=numOrNull(item.first_page_count), last=numOrNull(item.last_page_count);
-    let totalPrinted=(first!==null&&last!==null&&last>=first)?last-first:null;
-    if(totalPrinted===null&&item._has__print)totalPrinted=item._print;
+    const totalPrinted=(first!==null&&last!==null&&last>=first)?last-first:0;
     item.total_general_pages=totalPrinted;
     if(printerIsColor(item)){
       item.total_black_pages=item._has__black?item._black:0;
@@ -5373,7 +5373,8 @@ function aggregateCounterPeriodRows(dailyRows){
       item.total_black_pages=totalPrinted;
       item.total_color_pages=item._has__color?item._color:0;
     }
-    item.total_scans=item._has__scans?item._scans:null;
+    const firstScan=numOrNull(item.first_scanner_count), lastScan=numOrNull(item.last_scanner_count);
+    item.total_scans=(firstScan!==null&&lastScan!==null&&lastScan>=firstScan)?lastScan-firstScan:0;
     item.total_copies=item._has__copies?item._copies:null;
     for(const metric of COUNTER_METRIC_DEFS){
       const stored=item.counterMetrics[metric.id];
