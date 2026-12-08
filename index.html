@@ -119,7 +119,7 @@ html[data-theme="dark"] .app-btn.has-renewal-pending .app-title{color:#ffdce0}
 .counter-menu-date-input{width:100%;min-width:0!important;height:36px}
 .counter-date-menu-panel small{display:block;margin:8px 3px 3px;color:var(--muted,#718096);font-size:10px;line-height:1.4}
 
-.counter-controls-left{display:flex;align-items:flex-end;flex-wrap:wrap;gap:7px;min-width:0}
+.counter-controls-left{display:flex;align-items:flex-end;flex-wrap:wrap;gap:7px;min-width:0}.counter-project-control{flex:0 1 240px;min-width:190px}.counter-project-control select{min-width:200px;width:100%}
 .counter-control{display:flex;flex-direction:column;gap:4px;font-size:10px;font-weight:800;color:#62758c;min-width:0}
 .counter-control .toolbar-input{height:34px;min-width:132px;padding:0 9px;font-size:12px}
 .counter-control select{min-width:148px}
@@ -1069,11 +1069,17 @@ body.agent-modal-open{overflow:hidden}
       <div class="content-head counter-head">
         <div>
           <h3>Reporte de contadores por período</h3>
-          <small>Una fila por impresora activa para todo el período seleccionado. Las retiradas no se incluyen y los datos no informados se muestran como «—».</small>
+          <small>Elegí un proyecto activo o consultá el historial de los proyectos retirados desde el mismo selector. Los registros históricos se conservan.</small>
         </div>
       </div>
       <div class="counter-controls-row">
         <div class="counter-controls-left">
+          <label class="counter-control counter-project-control" for="counterProjectSelect">
+            <span>Proyecto</span>
+            <select id="counterProjectSelect" class="toolbar-input" aria-label="Proyecto para consultar contadores">
+              <option value="">Seleccioná un proyecto</option>
+            </select>
+          </label>
           <details class="column-picker" id="counterColumnPicker">
             <summary class="toolbar-btn">☷ Columnas</summary>
             <div class="column-picker-panel counter-column-picker-panel" id="counterColumnOptions"></div>
@@ -1366,7 +1372,7 @@ body.agent-modal-open{overflow:hidden}
 const SUPABASE_URL='https://nxpdcwoypvlcgwuvjuro.supabase.co';
 const SUPABASE_KEY='sb_publishable_fwz_qVPsE9lEp0v4XA1b2g_buuMHcin';
 const ACCESS_KEY='atpc_access_token',REFRESH_KEY='atpc_refresh_token';
-let currentUser=null,currentProjectId=null,currentView='resumen',projects=[],archivedProjects=[],projectCompanies=[],sidebarCompanyFilter='all',serialByProject=new Map(),rows=[],retiredFleetRows=[],retiredFleetRequestId=0,agentRows=[],globalAgentRows=[],globalAgentRequestId=0,globalAgentSearch='',projectSearch='',inventorySearch='',retiredSearch='',counterRows=[],counterRowsPeriod=null,counterLastError='',isAdmin=false,pricing={free_pages:2000,price_per_page:0};
+let currentUser=null,currentProjectId=null,counterProjectId=null,currentView='resumen',projects=[],archivedProjects=[],projectCompanies=[],sidebarCompanyFilter='all',serialByProject=new Map(),rows=[],retiredFleetRows=[],retiredFleetRequestId=0,agentRows=[],globalAgentRows=[],globalAgentRequestId=0,globalAgentSearch='',projectSearch='',inventorySearch='',retiredSearch='',counterRows=[],counterRowsPeriod=null,counterLastError='',isAdmin=false,pricing={free_pages:2000,price_per_page:0};
 const $=id=>document.getElementById(id);
 // ===== Toasts + diálogo de confirmación (reemplazan alert() y confirm()) =====
 function toastStackEl(){
@@ -1769,6 +1775,7 @@ async function loadProjects(selectId){
   serialByProject=new Map();
   for(const item of (serials||[])){if(!serialByProject.has(item.project_id))serialByProject.set(item.project_id,[]);serialByProject.get(item.project_id).push(item);}
   renderProjectList();
+  renderCounterProjectOptions();
   if(!projects.length){
     currentProjectId=null;rows=[];agentRows=[];serialByProject.clear();
     $('projectEmpty').classList.remove('hidden');
@@ -1806,6 +1813,62 @@ function renderSidebarCompanyFilter(){
   if(previous!=='all'&&projectCompanies.some(x=>x.id===previous))select.value=previous;
   else{sidebarCompanyFilter='all';select.value='all'}
 }
+function findCounterProject(projectId=counterProjectId){
+  return [...(Array.isArray(projects)?projects:[]),...(Array.isArray(archivedProjects)?archivedProjects:[])]
+    .find(p=>String(p.id)===String(projectId))||null;
+}
+function counterProjectInSidebarScope(p){
+  return !!p&&(!isAdmin||sidebarCompanyFilter==='all'||String(p.company_id)===String(sidebarCompanyFilter));
+}
+function counterProjectLabel(p){
+  const name=String(p?.name||'Proyecto sin nombre');
+  if(!isAdmin||sidebarCompanyFilter!=='all')return name;
+  const company=projectCompanies.find(c=>String(c.id)===String(p.company_id));
+  const companyName=company?(company.company_code==='AT-EMP-000001'?'Operación interna A&T':company.name):'Sin empresa';
+  return companyName+' — '+name;
+}
+function renderCounterProjectOptions(){
+  const select=$('counterProjectSelect');
+  if(!select)return;
+  const active=(Array.isArray(projects)?projects:[])
+    .filter(counterProjectInSidebarScope)
+    .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'es'));
+  const archived=(Array.isArray(archivedProjects)?archivedProjects:[])
+    .filter(counterProjectInSidebarScope)
+    .sort((a,b)=>String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')));
+  const groups=[];
+  if(isAdmin&&sidebarCompanyFilter==='all'){
+    const assigned=new Set();
+    for(const company of projectCompanies){
+      const items=active.filter(p=>String(p.company_id)===String(company.id));
+      if(!items.length)continue;
+      items.forEach(p=>assigned.add(String(p.id)));
+      const name=company.company_code==='AT-EMP-000001'?'Operación interna A&T':company.name;
+      groups.push({label:'Activos · '+name,items});
+    }
+    const unassigned=active.filter(p=>!assigned.has(String(p.id)));
+    if(unassigned.length)groups.push({label:'Proyectos activos · Sin empresa',items:unassigned});
+  }else if(active.length){
+    groups.push({label:'Proyectos activos',items:active});
+  }
+  const activeMarkup=groups.map(group=>
+    '<optgroup label="'+escapeHtml(group.label)+'">'+
+    group.items.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(counterProjectLabel(p))+'</option>').join('')+
+    '</optgroup>'
+  ).join('');
+  const archivedMarkup=archived.length
+    ?'<optgroup label="Proyectos retirados · Historial ('+archived.length+')">'+
+      archived.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(counterProjectLabel(p))+'</option>').join('')+
+     '</optgroup>'
+    :'';
+  const available=[...active,...archived];
+  const wanted=[counterProjectId,currentProjectId,active[0]?.id,archived[0]?.id]
+    .find(id=>id&&available.some(p=>String(p.id)===String(id)));
+  counterProjectId=wanted||null;
+  select.innerHTML='<option value="">Seleccioná un proyecto</option>'+activeMarkup+archivedMarkup;
+  select.value=counterProjectId||'';
+  select.disabled=!available.length;
+}
 function renderProjectList(){
   const term=projectSearch.trim().toLowerCase();
   const visible=projects.filter(p=>
@@ -1842,6 +1905,7 @@ function renderProjectList(){
 function changeSidebarCompanyFilter(value){
   const viewBefore=currentView;
   sidebarCompanyFilter=value||'all';
+  renderCounterProjectOptions();
   const matching=projects.filter(p=>sidebarCompanyFilter==='all'||String(p.company_id)===String(sidebarCompanyFilter));
   if(currentProjectId&&!matching.some(p=>p.id===currentProjectId)){
     if(matching.length)openProject(matching[0].id);
@@ -1909,7 +1973,7 @@ function openProject(id){
     const aiLog=$('aiChatLog');if(aiLog)aiLog.innerHTML='';
     const aiMessage=$('aiMessage');if(aiMessage)aiMessage.textContent='Asistente limitado al proyecto: '+p.name+'.';
   }
-  currentProjectId=id;currentView='resumen';
+  currentProjectId=id;counterProjectId=id;renderCounterProjectOptions();currentView='resumen';
   if($('openAgentsProjectName'))$('openAgentsProjectName').textContent=p.name;
   counterRows=[];counterRowsPeriod=null;counterLastError='';
   $('topProjectName').textContent=p.name;$('projectName').textContent=p.name;$('projectMeta').textContent='Proyecto activo · '+id+' · Cargando serial…';clearProjectAgentSerial();
@@ -1935,6 +1999,15 @@ function showView(view){
   if(view==='retiradas')loadRetiredFleet();
   $('counterQueryBtn').onclick=()=>loadCounterHistory(true);
   $('counterExcelBtn').onclick=exportCountersExcel;
+  renderCounterProjectOptions();
+  $('counterProjectSelect').onchange=()=>{
+    counterProjectId=$('counterProjectSelect').value||null;
+    clearPendingCounterReport();
+    const selected=findCounterProject(counterProjectId);
+    if($('counterMsg'))$('counterMsg').textContent=selected
+      ?'Proyecto seleccionado: '+selected.name+'. Elegí el período y pulsá Consultar.'
+      :'Seleccioná un proyecto, un período y pulsá Consultar.';
+  };
   $('counterPeriodOptions').onclick=e=>{
     const choice=e.target.closest('[data-counter-period]');
     if(!choice)return;
@@ -1960,6 +2033,7 @@ $('exportExcelBtn').addEventListener('click',exportProjectExcel);
 document.querySelectorAll('.app-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===view&&(view!=='comercial'||b.id===activeCommercialTileId)));
   // Abrir Contadores no consulta ni selecciona fechas por defecto.
   if(view==='contadores'){
+    renderCounterProjectOptions();
     renderCounterColumnPicker();
     syncCounterColumnChecks();
     updateCounterFilterButtonLabels();
@@ -4889,20 +4963,40 @@ function counterStatus(r){
   return r.status||'—';
 }
 async function loadCounterHistory(showMessage=true){
-  if(!currentProjectId)return [];
+  const selectedProjectId=counterProjectId||currentProjectId;
+  if(!selectedProjectId)return [];
+  const selectedProject=findCounterProject(selectedProjectId);
+  if(!selectedProject){
+    counterLastError='El proyecto seleccionado ya no está disponible.';
+    if($('counterMsg'))$('counterMsg').textContent=counterLastError;
+    return [];
+  }
+  const isArchivedCounterProject=selectedProject.active===false;
   const dates=validateCounterDates();
   if(!dates)return [];
   const msg=$('counterMsg');
-  if(showMessage)msg.textContent='Consultando y agrupando contadores por impresora...';
+  if(showMessage)msg.textContent='Consultando y agrupando contadores por proyecto e impresora...';
   try{
     const result=await api('/rest/v1/rpc/control_get_counter_daily_history',{
       method:'POST',
       headers:{'Prefer':'return=representation'},
-      body:JSON.stringify({p_project_id:currentProjectId,p_from:dates.from,p_to:dates.to})
+      body:JSON.stringify({p_project_id:selectedProjectId,p_from:dates.from,p_to:dates.to})
     });
-    // Vincula cada lectura con el equipo activo real del inventario.
-    // Windows puede guardar varias colas (WSD/PCL/driver) para una sola impresora.
-    const activeDevices=rows.filter(r=>isActivePrinterRecord(r)&&isRealPrinter(r));
+    // Si el proyecto elegido no es el que está abierto en el inventario,
+    // recupera su propio inventario para enriquecer serial, MAC, IP y transporte.
+    let projectRows=rows;
+    if(String(selectedProjectId)!==String(currentProjectId)){
+      const fields='project_id,printer_id,agent_id,display_name,manufacturer,model,connection_type,ip_address,windows_port,usb_port,windows_printer_name,serial_number,enabled,last_status,last_seen_at,agent_code,machine_name,description,city,retired,retired_at,mac_address,page_count,reading_at,reading_status,scanner_count,counter_reading_at';
+      const q='?select='+fields+'&project_id=eq.'+encodeURIComponent(selectedProjectId)+'&order=last_seen_at.desc.nullslast';
+      const loaded=await api('/rest/v1/control_printer_dashboard'+q);
+      projectRows=Array.isArray(loaded)?loaded:[];
+    }
+    // Los proyectos activos muestran solo equipos vigentes. En proyectos retirados
+    // se conserva todo el parque histórico para poder consultar sus lecturas.
+    const projectDevices=(Array.isArray(projectRows)?projectRows:[]).filter(isRealPrinter);
+    const activeDevices=projectDevices.filter(device=>
+      isArchivedCounterProject||isActivePrinterRecord(device)
+    );
     const activeById=new Map(activeDevices.map(device=>[String(device.printer_id),device]));
     const completeness=r=>{
       let score=0;
@@ -4917,17 +5011,19 @@ async function loadCounterHistory(showMessage=true){
     };
     const mappedRows=[];
     for(const history of (Array.isArray(result)?result:[])){
-      if(!isRealPrinter(history)||isRetiredPrinterRecord(history))continue;
+      if(!isRealPrinter(history))continue;
+      if(!isArchivedCounterProject&&isRetiredPrinterRecord(history))continue;
       let device=activeById.get(String(history.printer_id));
       if(!device){
         const peers=activeDevices.filter(candidate=>sameNetworkFamily(history,candidate));
         if(peers.length===1)device=peers[0];
       }
-      if(!device)continue;
+      if(!device&&!isArchivedCounterProject)continue;
+      if(!device)device=history;
 
       // Aunque la lectura coincida por printer_id, ese ID puede pertenecer
       // a una cola WSD/PCL separada. Reasignarla al registro de red completo
-      // cuando hay una única contraparte física compatible en el inventario.
+      // cuando hay una única contraparte física compatible en el proyecto.
       if(!realIpOf(device)){
         const networkPeers=activeDevices.filter(candidate=>
           String(candidate.printer_id)!==String(device.printer_id) &&
@@ -4939,7 +5035,8 @@ async function loadCounterHistory(showMessage=true){
       const best=completeness(device)>=completeness(history)?device:history;
       mappedRows.push({
         ...history,
-        printer_id:device.printer_id,
+        project_name:selectedProject.name||'—',
+        printer_id:device.printer_id||history.printer_id,
         printer:device.display_name||device.model||best.printer||best.display_name||history.printer||'',
         manufacturer:printerManufacturerValue(device)||printerManufacturerValue(history)||'',
         model:device.model||history.model||'',
@@ -4986,21 +5083,22 @@ async function loadCounterHistory(showMessage=true){
     );
     const dayCount=new Set(dailyRows.map(r=>String(r.reading_day))).size;
     counterRows=aggregateCounterPeriodRows(dailyRows);
-    counterRowsPeriod={projectId:String(currentProjectId),from:dates.from,to:dates.to};
+    counterRowsPeriod={projectId:String(selectedProjectId),from:dates.from,to:dates.to};
     counterLastError='';
     renderCounterRows();
     if(showMessage){
+      const printerLabel=isArchivedCounterProject?'impresora(s) con historial':'impresora(s) activa(s)';
       msg.textContent=counterRows.length
-        ? counterRows.length+' impresora(s) activa(s) con lecturas en '+dayCount+' día(s) del período. Las retiradas no se incluyen; su historial se conserva.'
-        : 'No hay lecturas guardadas de impresoras en el período seleccionado.';
+        ?counterRows.length+' '+printerLabel+' en '+dayCount+' día(s) del período. '+(isArchivedCounterProject?'Consulta de proyecto retirado; los datos históricos se conservan.':'Las retiradas de este proyecto no se incluyen.')
+        :'No hay lecturas guardadas de impresoras en el período seleccionado.';
     }
     return counterRows;
   }catch(e){
     counterRows=[];
     counterRowsPeriod=null;
     counterLastError=String(e?.message||e||'');
-    renderCounterRows();
     msg.textContent='No se pudo consultar: '+e.message;
+    renderCounterRows();
     return [];
   }
 }
@@ -5335,13 +5433,13 @@ function renderCounterRows(){
 
 async function exportCountersExcel(){
   if(typeof XLSX==='undefined'){atNotify('No se pudo cargar el módulo de Excel. Revisá la conexión a Internet y volvé a intentar.','error');return}
-  if(!currentProjectId){atNotify('Seleccioná un proyecto primero.','error');return}
+  if(!(counterProjectId||currentProjectId)){atNotify('Seleccioná un proyecto primero.','error');return}
   const dates=validateCounterDates();
   if(!dates)return;
   // Si la pantalla ya tiene el período consultado, se exporta eso mismo sin
   // volver a pedirlo. Así el Excel coincide siempre con lo que se ve.
   const cached=Array.isArray(counterRows)&&counterRows.length&&
-    counterRowsPeriod&&String(counterRowsPeriod.projectId)===String(currentProjectId)&&
+    counterRowsPeriod&&String(counterRowsPeriod.projectId)===String(counterProjectId||currentProjectId)&&
     counterRowsPeriod.from===dates.from&&counterRowsPeriod.to===dates.to;
   const data=cached?counterRows:await loadCounterHistory(false);
   if(!data.length){
@@ -5354,7 +5452,7 @@ async function exportCountersExcel(){
     atNotify('No hay impresoras que coincidan con la búsqueda actual.','error');
     return;
   }
-  const p=projects.find(x=>String(x.id)===String(currentProjectId));
+  const p=findCounterProject(counterProjectId||currentProjectId);
   const report=exportRows.map(r=>Object.fromEntries(
     COUNTER_COLUMN_DEFS
       .filter(col=>counterVisibleColumns.has(col.id))
