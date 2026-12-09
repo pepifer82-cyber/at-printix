@@ -117,6 +117,35 @@ Replace-Once "src/Discovery/PrinterDeduplicator.cs" @'
 $settingsTests = Join-Path $AgentRoot "tests/AgentCore.Tests/AgentSettingsStoreTests.cs"
 if (-not (Test-Path $settingsTests)) { throw "AgentSettingsStoreTests.cs missing." }
 $settingsText = [IO.File]::ReadAllText($settingsTests).Replace($crlf, $lf)
+
+# The legacy test checked persistence of a USB opt-out before a discovery-profile
+# migration existed. In 0.6.0 the upgrade turns all discovery on once; this test
+# now models a deliberate opt-out made after that migration and verifies it sticks.
+$usbOptOutMarker = "public void Usb_deshabilitado_permanece_deshabilitado_al_guardar_y_cargar()"
+$usbOptOutStart = $settingsText.IndexOf($usbOptOutMarker)
+if ($usbOptOutStart -lt 0) { throw "Legacy USB opt-out regression test not found." }
+$usbOptOutClose = $settingsText.IndexOf($lf + "    }", $usbOptOutStart)
+if ($usbOptOutClose -lt 0) { throw "USB opt-out regression test terminator not found." }
+$usbOptOutLineEnd = $settingsText.IndexOf($lf, $usbOptOutClose + 1)
+if ($usbOptOutLineEnd -lt 0) { throw "USB opt-out regression test line ending not found." }
+$usbOptOutReplacement = @'
+public void Usb_deshabilitado_permanece_deshabilitado_al_guardar_y_cargar()
+    {
+        var file = Path.Combine(_tempDir, "config-usb-optout.json");
+        var store = Store(file);
+        store.Save(new AgentSettings
+        {
+            UsbControlEnabled = false,
+            DiscoveryProfileVersion = 1
+        });
+
+        var loaded = store.Load();
+        Assert.False(loaded.UsbControlEnabled);
+        Assert.Equal(1, loaded.DiscoveryProfileVersion);
+    }
+'@
+$settingsText = $settingsText.Substring(0, $usbOptOutStart) + $usbOptOutReplacement + $settingsText.Substring($usbOptOutLineEnd)
+
 if (-not $settingsText.Contains("Discovery_profile_migration_reenables_complete_discovery_once"))
 {
     $settingsTestsToAdd = @'
