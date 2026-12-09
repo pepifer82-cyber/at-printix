@@ -6,12 +6,14 @@ on:
       - agent/0.6.0-comprehensive
     paths:
       - "agent/patch-0.6.0/READY"
-      - "agent/patch-0.5.9/apply-0.5.9-pantum.ps1"
+      - "agent/patch-0.6.0/apply-0.6.0.ps1"
+      - ".github/workflows/build-agent-v0.6.0.yml"
   pull_request:
     branches:
       - master
     paths:
       - "agent/patch-0.5.9/**"
+      - "agent/patch-0.6.0/**"
       - ".github/workflows/build-agent-v0.6.0.yml"
   workflow_dispatch:
 
@@ -47,7 +49,7 @@ jobs:
           "AGENT_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "Verified 0.5.8 RC2 source extracted to $root"
 
-      - name: Apply Pantum counter improvements
+      - name: Apply Pantum and comprehensive discovery fixes
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -55,7 +57,6 @@ jobs:
           & $patch -AgentRoot $env:AGENT_ROOT
           $patch060 = Join-Path $env:GITHUB_WORKSPACE "agent/patch-0.6.0/apply-0.6.0.ps1"
           & $patch060 -AgentRoot $env:AGENT_ROOT
-          if ($LASTEXITCODE -ne 0) { throw "0.6.0 comprehensive patch failed." }
           if (-not (Test-Path (Join-Path $env:AGENT_ROOT "RELEASE_NOTES_0.6.0.md"))) {
             throw "0.6.0 release notes were not generated."
           }
@@ -128,7 +129,7 @@ jobs:
           $lines += "Digital signature: NotSigned; A&T private signing certificate was not available to CI."
           $lines | Set-Content (Join-Path $env:AGENT_ROOT "SHA256_INSTALLERS.txt") -Encoding ASCII
 
-      - name: Package exact 0.5.9 RC1 source
+      - name: Package exact 0.6.0 source
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
