@@ -59,22 +59,12 @@ Replace-Once "src/Configuration/AgentSettingsStore.cs" @'
         var snmpMode = (settings.SnmpVersion ?? "").Trim().ToLowerInvariant();
 '@ "one-time comprehensive discovery migration"
 
-# 2) Old remote snapshots must not turn discovery off again. A true value can
-# enable a capability; false values are ignored. Explicit set_network_scan and
-# set_usb_control commands and the local checkboxes remain the opt-out controls.
-Replace-Once "src/AgentRuntime.cs" @'
-        if (_settings.UsbControlEnabled != snapshot.UsbControlEnabled) { _settings.UsbControlEnabled = snapshot.UsbControlEnabled; changed = true; _rescanRequested = true; }
-        if (_settings.WindowsScanEnabled != snapshot.WindowsScanEnabled) { _settings.WindowsScanEnabled = snapshot.WindowsScanEnabled; changed = true; _rescanRequested = true; }
-        if (_settings.NetworkScanEnabled != snapshot.NetworkScanEnabled) { _settings.NetworkScanEnabled = snapshot.NetworkScanEnabled; changed = true; _rescanRequested = true; }
-        if (_settings.NetworkScanOnStart != snapshot.NetworkScanOnStart) { _settings.NetworkScanOnStart = snapshot.NetworkScanOnStart; changed = true; }
-'@ @'
-        if (snapshot.UsbControlEnabled && !_settings.UsbControlEnabled) { _settings.UsbControlEnabled = true; changed = true; _rescanRequested = true; }
-        if (snapshot.WindowsScanEnabled && !_settings.WindowsScanEnabled) { _settings.WindowsScanEnabled = true; changed = true; _rescanRequested = true; }
-        if (snapshot.NetworkScanEnabled && !_settings.NetworkScanEnabled) { _settings.NetworkScanEnabled = true; changed = true; _rescanRequested = true; }
-        if (snapshot.NetworkScanOnStart && !_settings.NetworkScanOnStart) { _settings.NetworkScanOnStart = true; changed = true; }
-'@ "prevent stale remote config from disabling discovery"
+# The 0.5.8 RC2 lifecycle code already treats USB scan as a local preference
+# and receives saved network targets separately. The one-time migration above
+# re-enables the network/Windows/USB discovery switches without needing to
+# replace or weaken the established remote-command behavior.
 
-# 3) Device identity in the local Windows+SNMP merge: MAC takes precedence.
+# 2) Device identity in the local Windows+SNMP merge: MAC takes precedence.
 # Same MAC is stronger than conflicting driver/firmware serial text; distinct
 # known MACs always remain separate, even if serial/IP/model are identical.
 Replace-Once "src/Discovery/PrinterDeduplicator.cs" @'
@@ -122,7 +112,7 @@ Replace-Once "src/Discovery/PrinterDeduplicator.cs" @'
     }
 '@ "MAC-first Windows/network deduplication"
 
-# 4) Regression tests: existing 0.5.9 Pantum tests remain in the test project.
+# 3) Regression tests: existing 0.5.9 Pantum tests remain in the test project.
 # Add migration tests and MAC-first identity tests without modifying prior tests.
 $settingsTests = Join-Path $AgentRoot "tests/AgentCore.Tests/AgentSettingsStoreTests.cs"
 if (-not (Test-Path $settingsTests)) { throw "AgentSettingsStoreTests.cs missing." }
@@ -229,7 +219,7 @@ if (-not $dedupText.Contains("Misma_mac_con_serial_inconsistente_se_fusiona_por_
     [IO.File]::WriteAllText($dedupTests, $dedupText, $utf8)
 }
 
-# 5) Version all binaries and installer metadata. Keep the native x86/x64 EXE
+# 4) Version all binaries and installer metadata. Keep the native x86/x64 EXE
 # installer and the x86 MSI compatible with the existing deployment workflow.
 Replace-Version "src/ATPrinterAgent.csproj" "0.5.9" "0.6.0"
 Replace-Version "AandTPrinterAgent.iss" "0.5.9" "0.6.0"
