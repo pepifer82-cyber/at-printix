@@ -1,0 +1,162 @@
+name: Build A&T Printix Agent 0.6.0 — Comprehensive Discovery
+
+on:
+  push:
+    branches:
+      - agent/0.6.0-comprehensive
+    paths:
+      - "agent/patch-0.6.0/READY"
+      - "agent/patch-0.5.9/apply-0.5.9-pantum.ps1"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "agent/patch-0.5.9/**"
+      - ".github/workflows/build-agent-v0.6.0.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout source branch
+        uses: actions/checkout@v4
+
+      - name: Install .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Download and verify exact 0.5.8 RC2 source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://github.com/pepifer82-cyber/at-printix/releases/download/agent-v0.5.8-rc2/AandT_Printix_Agent_v0.5.8_RC2_source.zip"
+          $zip = Join-Path $env:RUNNER_TEMP "AandT_Printix_Agent_v0.5.8_RC2_source.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = "970941cf25eea572b3f390d0bd24d81c4fbb96be89ea5faccdafa61473379c29"
+          if ($actual -ne $expected) { throw "0.5.8 RC2 source SHA-256 mismatch: $actual" }
+          $root = Join-Path $env:GITHUB_WORKSPACE "agent-v0.6.0"
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          Expand-Archive -Path $zip -DestinationPath $root -Force
+          "AGENT_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Verified 0.5.8 RC2 source extracted to $root"
+
+      - name: Apply Pantum counter improvements
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $patch = Join-Path $env:GITHUB_WORKSPACE "agent/patch-0.5.9/apply-0.5.9-pantum.ps1"
+          & $patch -AgentRoot $env:AGENT_ROOT
+          $patch060 = Join-Path $env:GITHUB_WORKSPACE "agent/patch-0.6.0/apply-0.6.0.ps1"
+          & $patch060 -AgentRoot $env:AGENT_ROOT
+          if ($LASTEXITCODE -ne 0) { throw "0.6.0 comprehensive patch failed." }
+          if (-not (Test-Path (Join-Path $env:AGENT_ROOT "RELEASE_NOTES_0.6.0.md"))) {
+            throw "0.6.0 release notes were not generated."
+          }
+          $nl = [Environment]::NewLine
+          $signScript = "@echo off" + $nl + "rem Unsigned CI build: A&T private signing certificate is not available." + $nl + "exit /b 0" + $nl
+          [IO.File]::WriteAllText((Join-Path $env:AGENT_ROOT "sign.bat"), $signScript, [Text.Encoding]::ASCII)
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pf86 = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)
+          $pf = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+          $paths = @(
+            (Join-Path $pf86 "Inno Setup 6\ISCC.exe"),
+            (Join-Path $pf "Inno Setup 6\ISCC.exe"),
+            (Join-Path $env:ChocolateyInstall "lib\innosetup\tools\ISCC.exe")
+          )
+          $iscc = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --yes --no-progress --force
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed." }
+            $iscc = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "Inno Setup 6 ISCC.exe was not found." }
+          Write-Host "Using Inno Setup: $iscc"
+
+      - name: Run tests and build universal EXE installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location $env:AGENT_ROOT
+          $env:AT_SKIP_SIGNING = "1"
+          & (Join-Path $env:AGENT_ROOT "build.bat")
+          if ($LASTEXITCODE -ne 0) { throw "build.bat failed with exit code $LASTEXITCODE" }
+          $exe = Join-Path $env:AGENT_ROOT "Instalar_ATPrinterAgent_v0.6.0.exe"
+          if (-not (Test-Path $exe)) { throw "Universal EXE installer was not produced." }
+
+      - name: Build x86 MSI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $project = Join-Path $env:AGENT_ROOT "InstallerMsi/ATPrintixAgentMsi.wixproj"
+          dotnet build $project -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { throw "WiX MSI build failed with exit code $LASTEXITCODE" }
+          $candidates = Get-ChildItem (Join-Path $env:AGENT_ROOT "InstallerMsi/bin") -Recurse -File -Filter "AT_Printix_Agent_0.6.0.msi"
+          $msi = $candidates | Select-Object -First 1
+          if (-not $msi) { throw "MSI output not found." }
+          Copy-Item $msi.FullName (Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.6.0.msi") -Force
+
+      - name: Verify installers and create SHA-256 manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = Join-Path $env:AGENT_ROOT "Instalar_ATPrinterAgent_v0.6.0.exe"
+          $msi = Join-Path $env:AGENT_ROOT "AT_Printix_Agent_0.6.0.msi"
+          foreach ($file in @($exe, $msi)) {
+            if (-not (Test-Path $file)) { throw "Missing installer: $file" }
+            if ((Get-Item $file).Length -lt 50000) { throw "Installer unexpectedly small: $file" }
+          }
+          $lines = @()
+          foreach ($file in @($exe, $msi)) {
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            $lines += "$hash  $(Split-Path -Leaf $file)"
+            Write-Host "$hash  $(Split-Path -Leaf $file)"
+          }
+          $lines += ""
+          $lines += "EXE: installs native x86 or x64 agent based on Windows architecture."
+          $lines += "MSI: x86 package; installs on x86 and x64 Windows."
+          $lines += "Digital signature: NotSigned; A&T private signing certificate was not available to CI."
+          $lines | Set-Content (Join-Path $env:AGENT_ROOT "SHA256_INSTALLERS.txt") -Encoding ASCII
+
+      - name: Package exact 0.5.9 RC1 source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $stage = Join-Path $env:RUNNER_TEMP "AandT_Printix_Agent_v0.6.0_source"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Copy-Item (Join-Path $env:AGENT_ROOT "*") $stage -Recurse -Force
+          foreach ($patchVersion in @("0.5.9", "0.6.0")) {
+            $patchSource = Join-Path $env:GITHUB_WORKSPACE "agent/patch-$patchVersion"
+            $patchDest = Join-Path $stage "agent/patch-$patchVersion"
+            New-Item -ItemType Directory -Path $patchDest -Force | Out-Null
+            Copy-Item (Join-Path $patchSource "*") $patchDest -Recurse -Force
+          }
+          Get-ChildItem $stage -Recurse -Directory |
+            Where-Object { $_.Name -in @("bin","obj","publish-x86","publish-x64") } |
+            Sort-Object FullName -Descending |
+            Remove-Item -Recurse -Force
+          $sourceZip = Join-Path $env:AGENT_ROOT "AandT_Printix_Agent_v0.6.0_source.zip"
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $sourceZip -CompressionLevel Optimal
+          if ((Get-Item $sourceZip).Length -lt 10000) { throw "Source archive is unexpectedly small." }
+
+      - name: Upload verified build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AandT-Printix-Agent-0.6.0-Candidate
+          if-no-files-found: error
+          path: |
+            agent-v0.6.0/Instalar_ATPrinterAgent_v0.6.0.exe
+            agent-v0.6.0/AT_Printix_Agent_0.6.0.msi
+            agent-v0.6.0/SHA256_INSTALLERS.txt
+            agent-v0.6.0/AandT_Printix_Agent_v0.6.0_source.zip
+          retention-days: 30
